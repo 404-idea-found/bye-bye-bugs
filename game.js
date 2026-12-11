@@ -56,7 +56,8 @@ export function createGame(stage,{onHud,onEnd,settings}){
   function nextKind(){
     const available=rotation.findIndex(kind=>!toys.some(t=>t.kind===kind));
     if(available<0){
-      const fresh=Array.from({length:7},(_,i)=>i).filter(kind=>!rotation.includes(kind));
+      const regular=[0,1,2,3,4,5,6,...(names[8]?[8]:[])];
+      const fresh=regular.filter(kind=>!rotation.includes(kind));
       for(let i=fresh.length-1;i>0;i--){
         const j=Math.floor(random(0,i+1));[fresh[i],fresh[j]]=[fresh[j],fresh[i]];
       }
@@ -98,7 +99,7 @@ export function createGame(stage,{onHud,onEnd,settings}){
       const rings=t.kind===7&&intense?3:1;
       for(let i=0;i<rings;i++)fx.push({x:t.x,y:t.y,vx:0,vy:0,life:.42+.08*i,delay:i*.08,ring:true,r:t.r*(1+i*.13),color:colors[(t.kind+i*3)%8]});
     }
-    if(label)fx.push({x:t.x,y:t.y-t.r*.4,vx:0,vy:settings().reduced?0:-48,life:.8,label,tilt:random(-.14,.14),color:colors[t.kind],punch:settings().reduced?0:(settings().intensity??1)});
+    if(label)fx.push({x:t.x,y:t.y-t.r*.4,vx:0,vy:settings().reduced?0:-48,life:.8,label,tilt:random(-.14,.14),color:colors[t.kind%colors.length],punch:settings().reduced?0:(settings().intensity??1)});
     if(fx.length>220)fx.splice(0,fx.length-220);
   }
   function pop(t){
@@ -114,7 +115,7 @@ export function createGame(stage,{onHud,onEnd,settings}){
     combo=age-lastPop<1.7?combo+1:1;lastPop=age;stats.maxCombo=Math.max(combo,stats.maxCombo);
     if(mode==='rush')stats.score+=t.kind===7?500:100;
     burst(t,t.kind===7?'MEGA POP!':combo>1&&mode==='rush'?'POP! ×'+combo:'POP!',t.kind===7);
-    audio.play(families[t.kind],1,t.x/w);if(combo===3)audio.play('combo');
+    audio.play(families[t.kind%families.length],1,t.x/w);if(combo===3)audio.play('combo');
     spawnAt=age+(mode==='rush'?.25:.40);
     hud();
   }
@@ -229,7 +230,7 @@ export function createGame(stage,{onHud,onEnd,settings}){
     toys.forEach(t=>t.el.remove());bursts.forEach(b=>b.el.remove());toys=[];bursts=[];fx=[];layer.remove();}
   return {start(next,favorite){stop();stage.append(layer);mode=next;active=true;age=0;lastHud='';rotation=[];resize();audio.unlock();
     stats={score:0,pops:0,maxCombo:0,megaPops:0};combo=0;lastPop=-5;spawnAt=0;surpriseAt=random(9,13);noteAt=1;
-    if(Number.isInteger(favorite)&&favorite>=0&&favorite<8){
+    if(Number.isInteger(favorite)&&favorite>=0&&names[favorite]){
       const chosen=spawn(favorite);chosen.born=-1;renderToy(chosen);
     }
     while(toys.length<population()){const t=spawn();t.born=-1;renderToy(t);}
@@ -238,3 +239,4 @@ export function createGame(stage,{onHud,onEnd,settings}){
     resume(){if(!active||!paused)return;paused=false;prev=performance.now();raf=requestAnimationFrame(step);},
     stop,move,pinch,lost:id=>hands.delete(id)};
 }
+
