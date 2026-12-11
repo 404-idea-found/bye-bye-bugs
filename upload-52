@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092352">
+  <title>POP &amp; SLAP! · Toy Arcade</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="./arcade.css">
+</head>
+<body>
+  <header class="play-controls">
+    <button id="brand" aria-label="返回首页"><span>POP &amp;</span><strong>SLAP!</strong></button>
+    <nav aria-label="游戏菜单">
+      <button id="help" aria-label="操作说明"><i data-icon="help"></i></button>
+      <button id="sound" aria-label="静音"></button>
+      <button id="settings" aria-label="设置"><i data-icon="settings"></i></button>
+    </nav>
+  </header>
+  <main>
+    <section id="home" aria-label="POP &amp; SLAP! 首页">
+      <div class="home-art">
+        <h1 class="visually-hidden">POP &amp; SLAP!</h1>
+        <button class="home-hit home-cam" id="cameraStart" aria-label="启用摄像头并进入 Zen">摄像头</button>
+        <button class="home-hit home-help" id="homeHelp" aria-label="操作说明">操作说明</button>
+        <button class="home-hit home-sound" id="homeSound" aria-label="静音"></button>
+        <button class="home-hit home-settings" id="homeSettings" aria-label="设置">设置</button>
+        <button class="home-hit home-play" id="collection">开始游戏</button>
+        <button class="home-hit home-zen zen" data-play="zen">Zen 模式</button>
+        <button class="home-hit home-rush rush" data-play="rush">Rush 模式</button>
+      </div>
+    </section>
+    <section id="roster" hidden>
+      <nav class="roster-nav" aria-label="角色选择">
+        <button id="rosterHome">⌂ 首页</button>
+        <button id="rosterPlay">▶ 开始游戏</button>
+        <span class="roster-active" aria-current="page">☻ 角色</span>
+        <button id="rosterCollection">★ 全部角色</button>
+      </nav>
+      <div class="roster-body">
+        <h2>Character Select</h2>
+        <p>挑一只优先登场的精灵</p>
+        <div id="toyGrid" class="toy-grid"></div>
+        <button id="rosterStart">▶ Play Now</button>
+      </div>
+    </section>
+    <section id="play" hidden>
+      <video muted playsinline id="video"></video>
+      <div id="stage"></div>
+      <div class="hud">
+        <select id="modeName" aria-label="切换游戏模式"><option value="zen">◈ Zen Mode　自由解压</option><option value="rush">ϟ Rush Mode</option></select>
+        <strong id="stats"></strong>
+      </div>
+      <div class="tools"><button id="cam">Enable camera</button><button id="view" hidden>Camera view</button></div>
+      <div class="exit-controls"><button id="pause" aria-label="暂停">Ⅱ</button><button id="back">Exit ↗</button></div>
+      <div id="handLayer"></div>
+    </section>
+  </main>
+  <dialog id="dialog"><button id="close" aria-label="关闭">×</button><div id="panel"></div></dialog>
+  <div id="notice" role="status"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

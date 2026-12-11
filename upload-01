@@ -1,0 +1,13 @@
+.DS_Store
+dist/
+
+# Local deployment metadata and development artifacts
+.openai/
+node_modules/
+.env
+.env.*
+!.env.example
+qa/*.png
+qa/*.jpg
+qa/*.webm
+qa/*/
