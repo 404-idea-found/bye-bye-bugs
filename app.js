@@ -1,4 +1,5 @@
-import { names, toy } from './toys.js';
+import { names, toy, getCustomCharacter, setCustomCharacter } from './toys.js';
+import {mountCustomCharacterEditor} from './custom-character.js';
 import { createGame } from './game.js';
 import {createHandOverlay} from './hand-overlay.js';
 import { startCamera } from './camera.js';
@@ -19,7 +20,7 @@ const defaults={volume:.65,sfx:1,musicVolume:.4,intensity:.8,quality:'high',mute
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 const prefs={...defaults,...read('pop.preferences',{})};
-let favorite=read('pop.favorite',1);
+let favorite=Math.min(7,read('pop.favorite',1));
 function sync(){document.body.classList.toggle('reduced',prefs.reduced);$('sound').innerHTML=icon(prefs.mute?'mute':'sound');$('sound').setAttribute('aria-label',prefs.mute?'Enable sound':'Mute sound');$('handLayer').hidden=!prefs.indicators;$('homeSound').setAttribute('aria-pressed',String(prefs.mute));save('pop.preferences',prefs)}
 sync();
 let mode='',ended=false,camStop,camAbort,device='',cameraView=false,resumeAfter=false,timer;
@@ -38,7 +39,8 @@ const game=createGame($('stage'),{settings:()=>prefs,onHud:renderHud,onEnd:summa
 function notify(message){$('notice').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',4500)}
 function modal(title,html,freeze=true){if(!dialog.open){resumeAfter=!!mode&&!ended&&freeze;if(resumeAfter)game.pause();dialog.showModal()}$('panel').innerHTML='<h2>'+title+'</h2>'+html}
 const dialog=$('dialog');
-dialog.addEventListener('close',()=>{dialog.classList.remove('results');if(resumeAfter&&mode&&!ended)game.resume();resumeAfter=false});
+let disposeCustomEditor;
+dialog.addEventListener('close',()=>{disposeCustomEditor?.();disposeCustomEditor=null;dialog.classList.remove('results');if(resumeAfter&&mode&&!ended)game.resume();resumeAfter=false});
 $('close').onclick=()=>dialog.close();
 function summary(s){
  ended=true;disableCamera();
@@ -69,12 +71,28 @@ function home(){
 }
 function roster(){
  home();$('home').hidden=true;$('roster').hidden=false;
- $('toyGrid').innerHTML=names.map((name,i)=>'<button class="toy-card" data-index="'+i+'" aria-pressed="'+(favorite===i)+'">'+toy(i)+'<b>'+name+'</b></button>').join('');
+  renderRoster();
+}
+function renderRoster(){
+  const base=names.slice(0,8).map((name,i)=>'<button class="toy-card" data-index="'+i+'" aria-pressed="'+(favorite===i)+'">'+toy(i)+'<b>'+name+'</b></button>').join('');
+  const custom=getCustomCharacter();
+  const art=custom?toy(8):'<span class="custom-upload-art"><strong>＋</strong><small>JPG · PNG · WebP</small></span>';
+  $('toyGrid').innerHTML=base+'<div class="custom-card-wrap"><button class="toy-card custom-card" data-index="8" aria-pressed="'+(favorite===8)+'">'+art+'<b>'+(custom?custom.name:'Create Your Own')+'</b></button><button class="custom-edit" data-custom-edit>'+(custom?'更换照片':'上传照片')+'</button></div>';
+}
+function editCustomCharacter(){
+  const existing=getCustomCharacter();
+  modal('Create Your Own Character','<div id="customEditor"></div>');
+  disposeCustomEditor?.();
+  disposeCustomEditor=mountCustomCharacterEditor($('customEditor'),{initial:existing,onStatus:notify,onSave:character=>{
+    setCustomCharacter(character);favorite=8;save('pop.favorite',favorite);dialog.close();renderRoster();notify('自定义角色已准备好，可以开始游戏。');
+  }});
 }
 $('toyGrid').onclick=e=>{
+ if(e.target.closest('[data-custom-edit]')){editCustomCharacter();return;}
  const card=e.target.closest('.toy-card');if(!card)return;
+ if(+card.dataset.index===8&&!getCustomCharacter()){editCustomCharacter();return;}
  favorite=+card.dataset.index;save('pop.favorite',favorite);
- for(const button of $('toyGrid').children)button.setAttribute('aria-pressed',String(+button.dataset.index===favorite));
+ for(const button of $('toyGrid').querySelectorAll('.toy-card'))button.setAttribute('aria-pressed',String(+button.dataset.index===favorite));
 };
 document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>start(b.dataset.play));
 $('back').onclick=$('brand').onclick=$('rosterHome').onclick=home;
@@ -133,3 +151,4 @@ const controls=[['volume','Master volume'],['sfx','Sound effects'],['music','Bac
 $('settings').onclick=async()=>{modal('Settings',controls.map(([key,label])=>'<label>'+label+(typeof prefs[key]==='boolean'?'<input data-key="'+key+'" type="checkbox" '+(prefs[key]?'checked':'')+'>':'<input data-key="'+key+'" type="range" min="0" max="1" step=".05" value="'+prefs[key]+'">')+'</label>').join('')+'<label>Graphics quality<select data-key="quality"><option>high</option><option>low</option></select></label>'+(mode?'<label>Camera<select id="devices"><option value="">Default camera</option></select></label><button class="action" id="calibrate">'+(camStop?'Recalibrate':'Enable camera')+'</button>':'')+'<button class="action" id="full">Fullscreen</button>');
 let panel=$('panel');panel.querySelector('[data-key=quality]').value=prefs.quality;panel.querySelectorAll('[data-key]').forEach(el=>el.oninput=()=>{prefs[el.dataset.key]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;if(el.dataset.key==='sensitivity')camStop?.setSensitivity(prefs.sensitivity);sync()});$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Fullscreen is unavailable in this browser.')}};if($('devices')){let select=$('devices');select.onchange=()=>{device=select.value;if(camStop){dialog.close();enableCamera()}};$('calibrate').onclick=()=>{dialog.close();if(camStop)camStop.calibrate();else enableCamera()};try{let list=await navigator.mediaDevices.enumerateDevices();list.filter(d=>d.kind==='videoinput'&&d.deviceId).forEach((d,i)=>select.add(new Option(d.label||'Camera '+(i+1),d.deviceId)));select.value=device}catch{}}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){disableCamera();if(mode&&!ended&&!dialog.open)$('pause').click()}});window.addEventListener('pagehide',disableCamera);
+
