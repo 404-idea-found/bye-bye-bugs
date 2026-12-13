@@ -15,7 +15,7 @@ try{
  await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/dist/');
  await p.waitForSelector('.home-play');await p.evaluate(()=>Promise.all([...document.images].map(i=>i.decode())));
  const shot=async name=>p.screenshot({path:path.join(output,name+'.png')});
- await shot('home');await p.click('#collection');await shot('characters');await p.click('#rosterHome');await p.click('.zen');await p.waitForTimeout(350);await shot('zen');
+ await shot('home');await p.click('#collection');await p.click('#meetSquishies');await shot('characters');await p.click('#rosterHome');await p.click('#collection');await p.click('.theme-card[data-theme=cute]');await p.waitForTimeout(350);await shot('zen');
  const recorder=async(name,actions)=>{
   const sess=await p.context().newCDPSession(p);let frames=[],last=0;
   sess.on('Page.screencastFrame',e=>{sess.send('Page.screencastFrameAck',{sessionId:e.sessionId}).catch(()=>{});const t=e.metadata.timestamp;if(t-last>.075){last=t;frames.push({t,img:e.data})}});
@@ -54,12 +54,12 @@ try{
   await p.waitForFunction(el=>!el.isConnected,grabbed,{timeout:2600});
   await p.waitForTimeout(220);await shot('pop');await p.waitForTimeout(650);
  });
- await p.click('#back');await p.click('.rush');await p.waitForTimeout(350);await shot('rush');
+ await p.click('#back');await p.click('#collection');await p.click('.theme-card[data-theme=cute]');await p.selectOption('#modeName','rush');await p.waitForTimeout(350);await shot('rush');
  await recorder('rush-play',async()=>{
   await p.waitForTimeout(1200);
   for(let i=0;i<2;i++){const c=await center(i);await p.mouse.click(c.x*1152,c.y*768);await p.waitForTimeout(180)}
   assert.match(await p.locator('.points').innerText(),/200 pts/);await p.waitForTimeout(1000);
  });
- await p.click('#back');await p.setViewportSize({width:390,height:844});await shot('mobile');await p.click('.rush');await p.waitForTimeout(400);await shot('mobile-rush');assert.deepEqual(errors,[]);console.log('Browser recording complete.');
+ await p.click('#back');await p.setViewportSize({width:390,height:844});await shot('mobile');await p.click('#collection');await p.click('.theme-card[data-theme=cute]');await p.selectOption('#modeName','rush');await p.waitForTimeout(400);await shot('mobile-rush');assert.deepEqual(errors,[]);console.log('Browser recording complete.');
 }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

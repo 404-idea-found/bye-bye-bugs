@@ -1,6 +1,8 @@
 # POP & SLAP!
 
-用拇指和食指捏爆精灵，也可以用鼠标点击、触屏轻点或按键盘。Zen 可以慢慢玩，Rush 有 60 秒倒计时，连续捏爆可以累积连击。
+保留原插画首页，点击 Play 后选择 Squishy Friends 或 Roach Patrol。可爱主题使用原有精灵；小强主题使用卡通角色与白瓷砖背景。每个主题都可以在游戏内选择自由解压或 60 秒挑战。
+
+首页的 Camera 和游戏顶部的 Enable camera · Pinch to play可启用手势。用拇指和食指捏合，也可以用鼠标点击、触屏轻点或聚焦角色后按 Enter。自由解压显示捏掉的数量，60 秒挑战显示倒计时、得分和连击。
 
 [在线试玩](https://pop-and-slap-toy-arcade.dorislamsept.chatgpt.site/) · [共创指南](CONTRIBUTING.md) · [素材与依赖说明](ASSETS.md)
 
@@ -11,6 +13,8 @@
 ```sh
 npm run dev
 ```
+
+开发服务器也支持 `npm run dev -- --host 127.0.0.1 --port 3000`。
 
 打开 [http://127.0.0.1:4173](http://127.0.0.1:4173)。摄像头手势需要 HTTPS 或本机地址，并由玩家主动授权。视频帧在浏览器里处理。鼠标、触屏和键盘可直接玩。
 

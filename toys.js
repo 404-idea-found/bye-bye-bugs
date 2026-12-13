@@ -18,3 +18,9 @@ if(typeof document!=='undefined' && !document.querySelector('#ps-toy-style')){
   `;
   document.head.append(style);
 }
+
+// Rounded vector mascot: deliberately stylized, consistent across emoji fonts.
+export function roachToy(index=0){
+ const shell=['#aa7040','#c58a50','#936044','#d19b58'][index%4];
+ return `<span class="roach-toy" aria-hidden="true"><svg viewBox="0 0 200 200" fill="none"><ellipse cx="100" cy="171" rx="39" ry="8" fill="#466363" opacity=".12"/><g class="roach-legs" stroke="#724a32" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M73 88 49 77 38 87M69 111 41 112 34 125M73 137 53 149 49 163M127 88 151 77 162 87M131 111 159 112 166 125M127 137 147 149 151 163"/></g><path d="M85 62Q69 20 48 26M115 62Q131 20 152 26" stroke="#724a32" stroke-width="5" stroke-linecap="round"/><ellipse cx="100" cy="117" rx="40" ry="53" fill="${shell}" stroke="#70472e" stroke-width="4"/><path d="M100 84v78M74 111q26 13 52 0M76 137q24 10 48 0" stroke="#70472e" stroke-width="3" opacity=".5"/><ellipse cx="100" cy="73" rx="29" ry="25" fill="#d9a568" stroke="#70472e" stroke-width="4"/><path d="M81 101q-7 15-4 25" stroke="#ffe0a3" stroke-width="6" stroke-linecap="round" opacity=".55"/></svg></span>`;
+}

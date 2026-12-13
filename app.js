@@ -1,4 +1,4 @@
-import { names, toy } from './toys.js';
+import { names, toy, roachToy } from './toys.js';
 import { createGame } from './game.js';
 import {createHandOverlay} from './hand-overlay.js';
 import { startCamera } from './camera.js';
@@ -22,13 +22,16 @@ const prefs={...defaults,...read('pop.preferences',{})};
 let favorite=read('pop.favorite',1);
 function sync(){document.body.classList.toggle('reduced',prefs.reduced);$('sound').innerHTML=icon(prefs.mute?'mute':'sound');$('sound').setAttribute('aria-label',prefs.mute?'Enable sound':'Mute sound');$('handLayer').hidden=!prefs.indicators;$('homeSound').setAttribute('aria-pressed',String(prefs.mute));save('pop.preferences',prefs)}
 sync();
+let theme='cute';
+$('roachPreview').innerHTML=roachToy(0)+roachToy(1)+'<span class="tile-sticker">Gotcha!</span>';
 let mode='',ended=false,camStop,camAbort,device='',cameraView=false,resumeAfter=false,timer;
 let lastScore=-1;
-function renderHud({score,time,combo}){
- if(mode!=='rush')return;
+function renderHud({score,time,combo,pops}){
+ if(mode!=='rush'){$('stats').textContent=pops+(theme==='roach'?' caught':' popped');return;}
  const hud=$('stats');
  if(!hud.querySelector('.countdown'))hud.innerHTML='<span class="countdown"></span><span class="points"></span><span class="streak"></span>';
- hud.querySelector('.countdown').textContent='00:'+String(Math.ceil(time)).padStart(2,'0');
+ const seconds=Math.ceil(time);
+ hud.querySelector('.countdown').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
  hud.querySelector('.points').textContent=score+' pts';
  hud.querySelector('.streak').textContent=combo>1?'×'+combo:'';
  if(score>lastScore && lastScore>=0 && !prefs.reduced)hud.querySelector('.points').animate([{transform:'scale(1.18) rotate(-3deg)'},{transform:'scale(1)'}],{duration:240});
@@ -44,28 +47,34 @@ function summary(s){
  ended=true;disableCamera();
  const prior=read('pop.best',0),best=Math.max(s.score,prior);
  save('pop.best',best);dialog.classList.add('results');
- modal('游戏结算','<strong class="results-score">'+s.score.toLocaleString()+'</strong>'+
-   '<dl><dt>捏爆数</dt><dd>'+s.pops+'</dd><dt>最高连击</dt><dd>×'+s.maxCombo+
-   '</dd><dt>MEGA 爆破</dt><dd>'+s.megaPops+'</dd></dl><p class="results-best">'+
-   (s.score>prior?'新纪录！ ':'个人最佳 ') +best.toLocaleString()+'</p>'+
-   '<div class="results-actions"><button id="finish" class="results-home">⌂ 返回首页</button><button id="again" class="results-retry">↻ 再来一局</button></div>',false);
+ modal('Round complete','<strong class="results-score">'+s.score.toLocaleString()+'</strong>'+
+   '<dl><dt>Total pops</dt><dd>'+s.pops+'</dd><dt>Best combo</dt><dd>×'+s.maxCombo+
+   '</dd><dt>MEGA pops</dt><dd>'+s.megaPops+'</dd></dl><p class="results-best">'+
+   (s.score>prior?'New record! ':'Personal best ') +best.toLocaleString()+'</p>'+
+   '<div class="results-actions"><button id="finish" class="results-home">⌂ Home</button><button id="again" class="results-retry">↻ Play again</button></div>',false);
  const board=document.createElement('div');board.className='results-board';
  board.append(...$('panel').childNodes);$('panel').append(board);
  $('again').onclick=()=>start('rush');$('finish').onclick=home;
 }
-function start(next){
+function start(next,nextTheme=theme){
+ theme=nextTheme;document.body.dataset.theme=theme;
+ $('themeSwitch').textContent=theme==='roach'?'Roach Patrol':'Squishy Friends';
+ $('playHint').textContent=theme==='roach'?'Aim and pinch a roach! · Or click or tap':'Aim and pinch a squishy · Or click or tap';
  if(dialog.open)dialog.close();
  dialog.classList.remove('results');resumeAfter=false;disableCamera();game.stop();
  lastScore=-1;mode=next;document.body.dataset.mode=next;ended=false;
- $('home').hidden=true;$('roster').hidden=true;$('play').hidden=false;
+ $('home').hidden=true;$('themes').hidden=true;$('roster').hidden=true;$('play').hidden=false;
  $('stats').textContent='';$('modeName').value=next;
- game.start(mode,favorite);
+ game.start(mode,favorite,theme);
 }
 function home(){
  delete document.body.dataset.mode;mode='';ended=false;resumeAfter=false;
  if(dialog.open)dialog.close();
  dialog.classList.remove('results');disableCamera();game.stop();
- $('play').hidden=true;$('roster').hidden=true;$('home').hidden=false;
+ $('play').hidden=true;$('themes').hidden=true;$('roster').hidden=true;$('home').hidden=false;
+}
+function chooseTheme(){
+ home();$('home').hidden=true;$('themes').hidden=false;
 }
 function roster(){
  home();$('home').hidden=true;$('roster').hidden=false;
@@ -76,18 +85,20 @@ $('toyGrid').onclick=e=>{
  favorite=+card.dataset.index;save('pop.favorite',favorite);
  for(const button of $('toyGrid').children)button.setAttribute('aria-pressed',String(+button.dataset.index===favorite));
 };
-document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>start(b.dataset.play));
-$('back').onclick=$('brand').onclick=$('rosterHome').onclick=home;
-$('rosterStart').onclick=$('rosterPlay').onclick=()=>start('zen');
+document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>start(b.dataset.play,b.dataset.theme||theme));
+$('themeSwitch').onclick=chooseTheme;
+$('themesHome').onclick=$('back').onclick=$('brand').onclick=$('rosterHome').onclick=home;
+$('rosterStart').onclick=$('rosterPlay').onclick=()=>start('zen','cute');
 $('rosterCollection').onclick=()=>{$('toyGrid').querySelector('.toy-card').focus();};
-$('collection').onclick=roster;
+$('collection').onclick=chooseTheme;
+$('meetSquishies').onclick=roster;
 $('modeName').onchange=e=>start(e.target.value);
 $('sound').onclick=$('homeSound').onclick=()=>{prefs.mute=!prefs.mute;sync()};
 $('homeHelp').onclick=()=>$('help').click();
 $('homeSettings').onclick=()=>$('settings').click();
-$('cameraStart').onclick=()=>{start('zen');enableCamera()};
+$('cameraStart').onclick=()=>{start('zen','cute');enableCamera()};
 $('pause').onclick=()=>{if(ended){start(mode);return}modal('Taking a breather?', '<button class="action" id="resume">Resume play</button><button class="action" id="restart">Start over</button>');$('resume').onclick=()=>dialog.close();$('restart').onclick=()=>start(mode)};
-$('help').onclick=()=>modal('怎么捏爆精灵','<p>把手移到精灵上，让拇指和食指碰在一起，精灵就会爆开。松开手指，再捏下一只。</p><p>也可以用鼠标点击、触屏轻点，或用键盘聚焦精灵后按 Enter。</p><button class="action" id="try">试试 Zen 模式 →</button>');
+$('help').onclick=()=>modal('How to play','<p>Select Play on the home screen, choose a theme, then select Enable camera. Move your hand over a character and bring your thumb and index finger together. Release your fingers before your next pinch.</p><p>You can also click, tap, or focus a character and press Enter. Choose Free play to relax, or try the 60-second challenge.</p><button class="action" id="try">Try free play</button>');
 $('panel').addEventListener('click',e=>{if(e.target.id==='try')start('zen')});
 let overlay;
 const views={skeleton:'Hand Skeleton',camera:'Camera View'};
@@ -106,11 +117,11 @@ function disableCamera(){
   camAbort?.abort();camAbort=null;camStop?.();camStop=null;
   overlay?.close();overlay=null;cameraView=false;
   $('play').classList.remove('camera');viewSelect.hidden=true;
-  $('cam').textContent='Enable camera';
+  $('cam').textContent='Enable camera · Pinch to play';$('cam').dataset.state='off';
 }
 async function enableCamera(){
   disableCamera();const controller=camAbort=new AbortController();
-  $('cam').textContent='Cancel camera';$('video').style.objectFit='cover';
+  $('cam').textContent='Connecting camera · Cancel';$('cam').dataset.state='loading';$('video').style.objectFit='cover';
   overlay=createHandOverlay($('handLayer'),()=>viewSelect.value);
   let tracked=new Set(), lastLoss=0;
   try{
@@ -125,8 +136,8 @@ async function enableCamera(){
       },stopped:disableCamera,status:notify
     },{signal:controller.signal,deviceId:device,sensitivity:prefs.sensitivity});
     if(controller.signal.aborted){stop();return}
-    camStop=stop;$('cam').textContent='Camera on · Stop';viewSelect.hidden=false;applyView();
-  }catch(err){if(!controller.signal.aborted){disableCamera();notify('Camera unavailable. Mouse and touch are ready.')}}
+    camStop=stop;$('cam').textContent='Camera on · Stop';$('cam').dataset.state='on';viewSelect.hidden=false;applyView();
+  }catch(err){if(!controller.signal.aborted){disableCamera();notify('Camera unavailable. Check permissions, or click, tap, or press Enter to play.')}}
 }
 $('cam').onclick=()=>camAbort?disableCamera():enableCamera();
 const controls=[['volume','Master volume'],['sfx','Sound effects'],['music','Background music'],['musicVolume','Music volume'],['sensitivity','Gesture sensitivity'],['intensity','Effect intensity'],['indicators','Hand indicators'],['reduced','Reduced motion'],['mute','Mute audio']];

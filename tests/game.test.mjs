@@ -86,3 +86,18 @@ test('camera can pop the recently highlighted toy when the pinch drifts just out
  assert.ok(!toys().includes(toy));
  game.stop();
 });
+
+test('roach theme uses only bugs, counts pinches, and resets cleanly to cute toys',t=>{
+ const {game,toys,pos,hud,advance,sync}=testWorld(t);
+ game.start('zen',7,'roach');sync();
+ assert.equal(toys().length,3);
+ assert.ok(toys().every(el=>el['aria-label']==='Catch a roach'&&el.innerHTML.includes('roach-toy')));
+ assert.ok(game.pinch('hand',...pos(toys()[0])));
+ assert.equal(hud.at(-1).pops,1);
+ advance(14);
+ assert.equal(toys().length,3);
+ assert.ok(toys().every(el=>el['aria-label']==='Catch a roach'));
+ game.start('zen',4,'cute');
+ assert.equal(toys()[0]['aria-label'],'Pop Fruit Friends');
+ assert.equal(hud.at(-1).pops,0);game.stop();
+});
