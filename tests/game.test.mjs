@@ -66,6 +66,7 @@ test('MEGA pops with a single pinch and does not remove bystanders',t=>{
  game.stop();
 });
 import {gait} from '../game.js';
+import {setCustomCharacter} from '../toys.js';
 test('family locomotion includes sustained lift, elastic bounce, burst and full twirl',()=>{
  const bubble=gait(0,0,1,0),cloud=gait(3,0,1,0);
  assert.ok(bubble.y<0&&cloud.x>1);
@@ -84,5 +85,31 @@ test('camera can pop the recently highlighted toy when the pinch drifts just out
  assert.equal(game.move('hand',near,y),false);
  assert.ok(game.pinch('hand',near,y));
  assert.ok(!toys().includes(toy));
+ game.stop();
+});
+
+test('roach theme uses only bugs, counts pinches, and resets cleanly to cute toys',t=>{
+ const {game,toys,pos,hud,advance,sync}=testWorld(t);
+ setCustomCharacter({name:'Theme Tester',image:'data:image/png;base64,YQ=='});
+ game.start('zen',8,'roach');sync();
+ assert.equal(toys().length,3);
+ assert.ok(toys().every(el=>el['aria-label']==='Catch a roach'&&el.innerHTML.includes('roach-toy')));
+ assert.ok(game.pinch('hand',...pos(toys()[0])));
+ assert.equal(hud.at(-1).pops,1);
+ advance(14);
+ assert.equal(toys().length,3);
+ assert.ok(toys().every(el=>el['aria-label']==='Catch a roach'));
+ game.start('rush',8,'cute');sync();
+ assert.equal(toys()[0]['aria-label'],'Pop Theme Tester');
+ assert.ok(game.pinch('hand',...pos(toys()[0])));
+ assert.equal(hud.at(-1).score,100);
+ assert.equal(hud.at(-1).pops,1);game.stop();
+});
+test('a selected local sticker joins the same Zen spawn and pop flow',t=>{
+ const {game,toys,pos,sync}=testWorld(t);
+ setCustomCharacter({name:'Local Hero',image:'data:image/png;base64,YQ=='});
+ game.start('zen',8);sync();
+ const custom=toys()[0];assert.equal(custom['aria-label'],'Pop Local Hero');
+ assert.ok(game.pinch('mouse',...pos(custom)));assert.ok(!toys().includes(custom));
  game.stop();
 });

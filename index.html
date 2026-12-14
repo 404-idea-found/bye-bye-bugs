@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,36 +11,48 @@
 </head>
 <body>
   <header class="play-controls">
-    <button id="brand" aria-label="返回首页"><span>POP &amp;</span><strong>SLAP!</strong></button>
-    <nav aria-label="游戏菜单">
-      <button id="help" aria-label="操作说明"><i data-icon="help"></i></button>
-      <button id="sound" aria-label="静音"></button>
-      <button id="settings" aria-label="设置"><i data-icon="settings"></i></button>
+    <button id="brand" aria-label="Back to home"><span>POP &amp;</span><strong>SLAP!</strong></button>
+    <nav aria-label="Game menu">
+      <button id="help" aria-label="How to play"><i data-icon="help"></i></button>
+      <button id="sound" aria-label="Mute sound"></button>
+      <button id="settings" aria-label="Settings"><i data-icon="settings"></i></button>
     </nav>
   </header>
   <main>
-    <section id="home" aria-label="POP &amp; SLAP! 首页">
+    <section id="home" aria-label="POP &amp; SLAP! Home">
       <div class="home-art">
         <h1 class="visually-hidden">POP &amp; SLAP!</h1>
-        <button class="home-hit home-cam" id="cameraStart" aria-label="启用摄像头并进入 Zen">摄像头</button>
-        <button class="home-hit home-help" id="homeHelp" aria-label="操作说明">操作说明</button>
-        <button class="home-hit home-sound" id="homeSound" aria-label="静音"></button>
-        <button class="home-hit home-settings" id="homeSettings" aria-label="设置">设置</button>
-        <button class="home-hit home-play" id="collection">开始游戏</button>
-        <button class="home-hit home-zen zen" data-play="zen">Zen 模式</button>
-        <button class="home-hit home-rush rush" data-play="rush">Rush 模式</button>
+        <button class="home-hit home-cam" id="cameraStart" aria-label="Enable camera and play">Camera</button>
+        <button class="home-hit home-help" id="homeHelp" aria-label="How to play">How to play</button>
+        <button class="home-hit home-sound" id="homeSound" aria-label="Mute sound"></button>
+        <button class="home-hit home-settings" id="homeSettings" aria-label="Settings">Settings</button>
+        <button class="home-hit home-play" id="collection" aria-label="Play — choose a theme">▶︎ Play</button>
+        <button class="home-hit home-zen zen" data-play="zen" data-theme="cute"><strong>Zen Mode</strong><small>Free play · No time limit</small></button>
+        <button class="home-hit home-rush rush" data-play="rush" data-theme="cute"><strong>Rush Mode</strong><small>60 seconds · High scores</small></button>
+      </div>
+    </section>
+    <section id="themes" aria-label="Choose a theme" hidden>
+      <div class="arcade-home">
+        <nav class="home-nav" aria-label="Theme menu"><span class="wordmark">POP &amp; <b>SLAP!</b></span><div><button id="themesHome">Back to home</button></div></nav>
+        <div class="home-intro"><span class="eyebrow">A LITTLE PINCH. A LOT OF RELIEF.</span><h1>What will you pinch today?</h1><p>Pick a little world. Pinch your stress away.</p></div>
+        <div class="theme-cards">
+          <button class="theme-card cute-card" data-theme="cute" data-play="zen"><span class="theme-preview cute-preview"><img src="./assets/toys/1.webp" alt=""><img src="./assets/toys/3.webp" alt=""><span class="preview-spark">✦</span></span><span class="theme-copy"><small>SOFT &amp; SWEET</small><strong>Squishy Friends</strong><span>Soft little friends. Instant happy feelings.</span><b class="theme-enter">Play with squishies <span>✦</span></b></span></button>
+          <button class="theme-card roach-card" data-theme="roach" data-play="zen"><span class="theme-preview tile-preview" id="roachPreview"></span><span class="theme-copy"><small>TINY BUGS, BIG RELIEF</small><strong>Roach Patrol</strong><span>Little roaches. White tiles. You’re in charge.</span><b class="theme-enter">Catch the roaches <span>✧</span></b></span></button>
+        </div>
+        <div class="home-footer"><span>Or click, tap, or focus a character and press Enter.</span><button id="meetSquishies">Meet the squishies</button></div>
+        <p class="privacy-note">Camera access is optional. Video is processed locally in your browser.</p>
       </div>
     </section>
     <section id="roster" hidden>
-      <nav class="roster-nav" aria-label="角色选择">
-        <button id="rosterHome">⌂ 首页</button>
-        <button id="rosterPlay">▶ 开始游戏</button>
-        <span class="roster-active" aria-current="page">☻ 角色</span>
-        <button id="rosterCollection">★ 全部角色</button>
+      <nav class="roster-nav" aria-label="Character selection">
+        <button id="rosterHome">⌂ Home</button>
+        <button id="rosterPlay">▶︎ Play</button>
+        <span class="roster-active" aria-current="page">☻ Characters</span>
+        <button id="rosterCollection">★ All characters</button>
       </nav>
       <div class="roster-body">
         <h2>Character Select</h2>
-        <p>挑一只优先登场的精灵</p>
+        <p>Choose a squishy to appear first</p>
         <div id="toyGrid" class="toy-grid"></div>
         <button id="rosterStart">▶ Play Now</button>
       </div>
@@ -48,16 +60,16 @@
     <section id="play" hidden>
       <video muted playsinline id="video"></video>
       <div id="stage"></div>
-      <div class="hud">
-        <select id="modeName" aria-label="切换游戏模式"><option value="zen">◈ Zen Mode　自由解压</option><option value="rush">ϟ Rush Mode</option></select>
+      <div class="hud"><button id="themeSwitch" aria-label="Choose a theme">Squishy Friends</button>
+        <select id="modeName" aria-label="Change game pace"><option value="zen">Free play</option><option value="rush">60-second challenge</option></select>
         <strong id="stats"></strong>
       </div>
-      <div class="tools"><button id="cam">Enable camera</button><button id="view" hidden>Camera view</button></div>
-      <div class="exit-controls"><button id="pause" aria-label="暂停">Ⅱ</button><button id="back">Exit ↗</button></div>
+      <div class="tools"><button id="cam">Enable camera · Pinch to play</button><button id="view" hidden>Camera view</button></div><div id="playHint" class="play-hint">Aim at a squishy and pinch</div>
+      <div class="exit-controls"><button id="pause" aria-label="Pause" title="Pause"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg></button><button id="back">Exit <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></button></div>
       <div id="handLayer"></div>
     </section>
   </main>
-  <dialog id="dialog"><button id="close" aria-label="关闭">×</button><div id="panel"></div></dialog>
+  <dialog id="dialog"><button id="close" aria-label="Close">×</button><div id="panel"></div></dialog>
   <div id="notice" role="status"></div>
   <script type="module" src="./app.js"></script>
 </body>

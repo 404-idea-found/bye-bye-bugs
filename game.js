@@ -1,4 +1,4 @@
-import {toy,names} from './toys.js';
+import {toy,names,roachToy} from './toys.js';
 import {makeAudio,families} from './audio.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -22,7 +22,7 @@ export function createGame(stage,{onHud,onEnd,settings}){
   const audio=makeAudio(settings), layer=document.createElement('div'),canvas=document.createElement('canvas');
   layer.className='pop-layer';canvas.className='pop-fx';layer.append(canvas);
   const ctx=canvas.getContext('2d'),hands=new Map();
-  let toys=[],fx=[],bursts=[],mode,active=false,paused=false,raf,age,prev,stats,lastPop,combo,spawnAt,surpriseAt,noteAt,count=0,uid=0,lastHud='',rotation=[],w,h;
+  let toys=[],fx=[],bursts=[],mode,theme='cute',active=false,paused=false,raf,age,prev,stats,lastPop,combo,spawnAt,surpriseAt,noteAt,count=0,uid=0,lastHud='',rotation=[],w,h;
   function resize(){
     const oldW=w,oldH=h;
     w=Math.max(1,layer.clientWidth);h=Math.max(1,layer.clientHeight);
@@ -39,7 +39,7 @@ export function createGame(stage,{onHud,onEnd,settings}){
     }
   }
   function limits(r){
-    const topSpace=Math.min(65,h*.12),bottomSpace=Math.min(64,h*.12);
+    const topSpace=Math.min(165,h*.27),bottomSpace=Math.min(64,h*.12);
     return {left:r*.87+5,right:w-r*.87-5,top:topSpace+r*.83,bottom:h-bottomSpace-r*.83};
   }
   const population=()=>mode==='rush'?4:3;
@@ -56,7 +56,8 @@ export function createGame(stage,{onHud,onEnd,settings}){
   function nextKind(){
     const available=rotation.findIndex(kind=>!toys.some(t=>t.kind===kind));
     if(available<0){
-      const fresh=Array.from({length:7},(_,i)=>i).filter(kind=>!rotation.includes(kind));
+      const regular=[0,1,2,3,4,5,6, ...(theme==='cute'&&names[8]?[8]:[])];
+      const fresh=regular.filter(kind=>!rotation.includes(kind));
       for(let i=fresh.length-1;i>0;i--){
         const j=Math.floor(random(0,i+1));[fresh[i],fresh[j]]=[fresh[j],fresh[i]];
       }
@@ -70,6 +71,7 @@ export function createGame(stage,{onHud,onEnd,settings}){
     const diameter=clamp(Math.sqrt(fieldArea/(mode==='rush'?8:6))*.62,82,211);
     return Math.max(10,Math.min(diameter*scale/2,w*.37,(h-64)*.39));
   }
+  const artwork=kind=>theme==='roach'?roachToy(kind):toy(kind);
   function spawn(kind=nextKind()){
     const sizeScale=kind===7?1.34:random(.82,1.12),r=radius(sizeScale);
     const bounds=limits(r);
@@ -78,14 +80,14 @@ export function createGame(stage,{onHud,onEnd,settings}){
     }));
     const clearance=p=>toys.reduce((nearest,t)=>Math.min(nearest,Math.hypot(t.x-p.x,t.y-p.y)/(r+t.r)),Infinity);
     const {x,y}=candidates.reduce((best,p)=>clearance(p)>clearance(best)?p:best);
-    const el=document.createElement('button');el.className='pop-toy';el.setAttribute('aria-label','Pop '+names[kind]);el.innerHTML=toy(kind);
+    const el=document.createElement('button');el.className='pop-toy';el.setAttribute('aria-label',theme==='roach'?'Catch a roach':'Pop '+names[kind]);el.innerHTML=artwork(kind);
     el.style.width=el.style.height=2*r+'px';layer.insertBefore(el,canvas);
     const t={id:++uid,kind,x,y,r,sizeScale,el,vx:random(-19,19),vy:random(-16,16),phase:random(0,6),born:age,nextWander:0,heading:random(0,Math.PI*2),turn:0,focus:null};
     el.onclick=()=>{audio.unlock();pop(t);};
     toys.push(t);return t;
   }
   function hud(){
-    const event={score:stats.score,time:Math.ceil(Math.max(0,60-age)),combo};
+    const event={score:stats.score,time:Math.ceil(Math.max(0,60-age)),combo,pops:stats.pops};
     const key=JSON.stringify(event);if(key!==lastHud){lastHud=key;onHud(event);}
   }
   function burst(t,label,intense=false){
@@ -98,14 +100,14 @@ export function createGame(stage,{onHud,onEnd,settings}){
       const rings=t.kind===7&&intense?3:1;
       for(let i=0;i<rings;i++)fx.push({x:t.x,y:t.y,vx:0,vy:0,life:.42+.08*i,delay:i*.08,ring:true,r:t.r*(1+i*.13),color:colors[(t.kind+i*3)%8]});
     }
-    if(label)fx.push({x:t.x,y:t.y-t.r*.4,vx:0,vy:settings().reduced?0:-48,life:.8,label,tilt:random(-.14,.14),color:colors[t.kind],punch:settings().reduced?0:(settings().intensity??1)});
+    if(label)fx.push({x:t.x,y:t.y-t.r*.4,vx:0,vy:settings().reduced?0:-48,life:.8,label,tilt:random(-.14,.14),color:colors[t.kind%colors.length],punch:settings().reduced?0:(settings().intensity??1)});
     if(fx.length>220)fx.splice(0,fx.length-220);
   }
   function pop(t){
     if(!active||paused||!toys.includes(t))return;
     toys.splice(toys.indexOf(t),1);t.el.remove();
     if(!settings().reduced&&(settings().intensity??1)>0){
-      const echo=document.createElement('div');echo.className='pop-echo compressed';echo.innerHTML=toy(t.kind);
+      const echo=document.createElement('div');echo.className='pop-echo compressed';echo.innerHTML=artwork(t.kind);
       echo.style.cssText='left:'+(t.x-t.r)+'px;top:'+(t.y-t.r)+'px;width:'+2*t.r+'px;height:'+2*t.r+'px';
       layer.insertBefore(echo,canvas);bursts.push({el:echo,until:age+.18});
       if(bursts.length>6)bursts.shift().el.remove();
@@ -113,8 +115,8 @@ export function createGame(stage,{onHud,onEnd,settings}){
     stats.pops++;if(t.kind===7)stats.megaPops++;
     combo=age-lastPop<1.7?combo+1:1;lastPop=age;stats.maxCombo=Math.max(combo,stats.maxCombo);
     if(mode==='rush')stats.score+=t.kind===7?500:100;
-    burst(t,t.kind===7?'MEGA POP!':combo>1&&mode==='rush'?'POP! ×'+combo:'POP!',t.kind===7);
-    audio.play(families[t.kind],1,t.x/w);if(combo===3)audio.play('combo');
+    burst(t,theme==='roach'?'GOTCHA!':t.kind===7?'MEGA POP!':combo>1&&mode==='rush'?'POP! ×'+combo:'POP!',t.kind===7);
+    audio.play(families[t.kind%families.length],1,t.x/w);if(combo===3)audio.play('combo');
     spawnAt=age+(mode==='rush'?.25:.40);
     hud();
   }
@@ -159,7 +161,7 @@ export function createGame(stage,{onHud,onEnd,settings}){
     if(mode==='rush'&&age>=60){audio.play('finish');hud();active=false;clearHands();onEnd({...stats});return;}
     resize();bursts=bursts.filter(b=>{if(age<b.until)return true;b.el.remove();return false;});const cap=population();
     if(toys.length<cap&&age>=spawnAt){
-      if(age>=surpriseAt&&!toys.some(t=>t.kind===7)){
+      if(theme!=='roach'&&age>=surpriseAt&&!toys.some(t=>t.kind===7)){
         const mega=spawn(7);burst(mega,'MEGA!',true);audio.play('arrival');
         surpriseAt=age+random(12,21);
       }else spawn();
@@ -176,10 +178,10 @@ export function createGame(stage,{onHud,onEnd,settings}){
       }
       t.heading+=t.turn*dt*(reduced?.25:1);
       const dx=Math.cos(t.heading),dy=Math.sin(t.heading);
-      const speed=clamp(Math.min(w,h)*.135,58,116)*(rush?1.45:1)*(reduced?.25:1)*
+      const speed=clamp(Math.min(w,h)*.135,58,116)*(rush?1.45:1)*(theme==='roach'?1.22:1)*(reduced?.25:1)*
         (t.focus?.64:1)*(t.kind===7?.65:1);
       const blend=1-Math.exp(-dt*3.15);
-      t.gait=gait(t.kind,age*(rush?2.3:1.65)+t.phase,dx,dy);
+      t.gait=theme==='roach'?{x:dx*(1+.5*Math.sin(age*8+t.phase)),y:dy,tilt:Math.sin(age*9+t.phase)*9,squash:0}:gait(t.kind,age*(rush?2.3:1.65)+t.phase,dx,dy);
       t.vx+=((dx*.76+t.gait.x*.34)*speed-t.vx)*blend;
       t.vy+=((dy*.76+t.gait.y*.34)*speed-t.vy)*blend;
       t.x+=t.vx*dt;t.y+=t.vy*dt;
@@ -227,9 +229,9 @@ export function createGame(stage,{onHud,onEnd,settings}){
   // Native button activation also works with touch, a keyboard and assistive technology.
   function stop(){cancelAnimationFrame(raf);active=false;paused=false;clearHands();audio.silence();
     toys.forEach(t=>t.el.remove());bursts.forEach(b=>b.el.remove());toys=[];bursts=[];fx=[];layer.remove();}
-  return {start(next,favorite){stop();stage.append(layer);mode=next;active=true;age=0;lastHud='';rotation=[];resize();audio.unlock();
+  return {start(next,favorite,nextTheme='cute'){stop();stage.append(layer);mode=next;theme=nextTheme;active=true;age=0;lastHud='';rotation=[];resize();audio.unlock();
     stats={score:0,pops:0,maxCombo:0,megaPops:0};combo=0;lastPop=-5;spawnAt=0;surpriseAt=random(9,13);noteAt=1;
-    if(Number.isInteger(favorite)&&favorite>=0&&favorite<8){
+    if(theme==='cute'&&Number.isInteger(favorite)&&favorite>=0&&names[favorite]){
       const chosen=spawn(favorite);chosen.born=-1;renderToy(chosen);
     }
     while(toys.length<population()){const t=spawn();t.born=-1;renderToy(t);}
