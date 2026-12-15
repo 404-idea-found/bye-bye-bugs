@@ -7,3 +7,10 @@
 这个仓库用于受邀共创。项目代码和美术尚未指定公开再分发许可。打算公开发布素材或引入新素材时，请先在 Issue 中记录来源和使用权限。
 
 自定义角色照片只在玩家浏览器内处理和暂存，不属于仓库素材。该功能没有增加第三方运行依赖、远程模型或付费 API。
+
+## Bye Bye Bugs
+
+- `assets/ui/bye-bye-bugs-cover.webp`: cover supplied by team contributor Jacob for this game redesign, converted from the team's original PNG to WebP. The English ENTER GAME button is an interactive HTML overlay over the original tagline.
+- The cockroach illustration reuses the team's Roach Patrol vector artwork. The new mosquito is drawn in the same cartoon style, using the team's cover as the visual reference.
+- The existing MediaPipe hand-tracking runtime and model are unchanged. Camera processing stays in the browser.
+

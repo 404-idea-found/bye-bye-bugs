@@ -116,7 +116,7 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
   function calibrate(){
     tracker.reset();
     calibration={step:0,samples:[],elapsed:0,at:0};
-    cb.status('Calibration · 自然分开拇指和食指。');
+    cb.status('Calibration: naturally separate your thumb and index finger.');
   }
   const tracker=createTracker(cb,sensitivity);
   function stop() {
@@ -154,7 +154,7 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
     }
     active();
     stream.getVideoTracks()[0].addEventListener('ended',()=>{stop();cb.stopped?.();cb.status('Camera disconnected. Mouse and touch are ready.');},{once:true});
-    cb.status('摄像头已开启 · 对准精灵，拇指和食指一捏');
+    cb.status('Camera on. Aim at a bug and pinch!');
     function schedule(){
       if(stopped)return;
       if(video.requestVideoFrameCallback){
@@ -190,9 +190,9 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
                 const median=c.samples[Math.floor(c.samples.length/2)];
                 if(c.step===0){
                   calibration={step:1,open:median,samples:[],elapsed:0,at:0};
-                  cb.status('Calibration · 轻轻捏合拇指和食指。');
+                  cb.status('Calibration: gently pinch your thumb and index finger together.');
                 }else{
-                  if(tracker.calibrateRange(c.open,median))cb.status('捏合幅度已校准，可以开始玩了。');
+                  if(tracker.calibrateRange(c.open,median))cb.status('Pinch range calibrated. Ready to play!');
                   else cb.status('Using the default range. Try calibration again any time.');
                   calibration=null;
                 }
@@ -215,3 +215,4 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
     stop.engine=detector.engine||'main';stop.calibrate=calibrate;stop.setSensitivity=tracker.setSensitivity;return stop;
   } catch(error) {stop();throw error;}
 }
+

@@ -13,9 +13,9 @@ try{
  let result={landmarks:[],handedness:[]};const bus=new BroadcastChannel('qa-hand');
  bus.onmessage=e=>result=e.data;self.onmessage=({data})=>{data.frame?.close();postMessage(data.init?{ready:true}:{result,elapsed:0})};`}));
  await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/dist/');
- await p.waitForSelector('.home-play');await p.evaluate(()=>Promise.all([...document.images].map(i=>i.decode())));
+ await p.waitForSelector('#coverStart');await p.evaluate(()=>Promise.all([...document.images].map(i=>i.decode())));
  const shot=async name=>p.screenshot({path:path.join(output,name+'.png')});
- await shot('home');await p.click('#collection');await p.click('#meetSquishies');await shot('characters');await p.click('#rosterHome');await p.click('#collection');await p.click('.theme-card[data-theme=cute]');await p.waitForTimeout(350);await shot('zen');
+ await shot('home');await p.click('#coverStart');await shot('guide');await p.click('#startGame');await p.waitForTimeout(350);await shot('rush');
  const recorder=async(name,actions)=>{
   const sess=await p.context().newCDPSession(p);let frames=[],last=0;
   sess.on('Page.screencastFrame',e=>{sess.send('Page.screencastFrameAck',{sessionId:e.sessionId}).catch(()=>{});const t=e.metadata.timestamp;if(t-last>.075){last=t;frames.push({t,img:e.data})}});
@@ -38,13 +38,13 @@ try{
    const q=window.qaBus??=new BroadcastChannel('qa-hand');const base=[[0,.095],[-.035,.055],[-.064,.026],[-.085,0],[-.10,-.035],[-.04,0],[-.045,-.047],[-.05,-.084],[-.05,-.11],[0,-.0475],[0,-.095],[0,-.125],[0,-.15],[.03,-.026],[.035,-.075],[.04,-.111],[.04,-.135],[.055,-.005],[.067,-.05],[.073,-.08],[.079,-.105]];
    if(phase>0){base[4]=[-.003,-.11];base[8]=[-.05,-.11]}
    if(phase>1){for(let j of [12,16,20]){base[j][1]=phase===2?-.055:.090;base[j-1][1]=base[j][1]-.019}}
-   let source=4/3,ratio=innerWidth/innerHeight,sx=Math.max(1,source/ratio),sy=Math.max(1,ratio/source);
+   const video=document.getElementById('video'),box=video.getBoundingClientRect();let source=video.videoWidth/video.videoHeight,ratio=box.width/box.height,sx=Math.max(1,source/ratio),sy=Math.max(1,ratio/source);
    const aimX=(base[4][0]+base[8][0])/2,aimY=(base[4][1]+base[8][1])/2;
    let pts=base.map(([dx,dy])=>({x:.5-(center.x-.5)/sx+dx-aimX,y:.5+(center.y-.5)/sy+dy-aimY,z:0}));
    q.postMessage({landmarks:[pts],handedness:[[{categoryName:'Left'}]]});
  },{phase,center});
- const center=async(i)=>p.locator('.pop-toy').nth(i).evaluate(el=>{const r=el.getBoundingClientRect();return {x:(r.x+r.width/2)/innerWidth,y:(r.y+r.height/2)/innerHeight}});
- await recorder('zen-hand-replay',async snap=>{
+ const center=async(i)=>p.locator('.pop-toy').nth(i).evaluate(el=>{const r=el.getBoundingClientRect(),a=document.getElementById('arena').getBoundingClientRect();return {x:(r.x+r.width/2-a.x)/a.width,y:(r.y+r.height/2-a.y)/a.height}});
+ await recorder('bug-hand-replay',async snap=>{
   await p.waitForTimeout(2000);
   const c=await center(0);await pose(0,c);await p.waitForTimeout(260);await snap('skeleton-approach');
   await p.waitForTimeout(300);await snap('skeleton');
@@ -54,12 +54,12 @@ try{
   await p.waitForFunction(el=>!el.isConnected,grabbed,{timeout:2600});
   await p.waitForTimeout(220);await shot('pop');await p.waitForTimeout(650);
  });
- await p.click('#back');await p.click('#collection');await p.click('.theme-card[data-theme=cute]');await p.selectOption('#modeName','rush');await p.waitForTimeout(350);await shot('rush');
+ await p.click('#back');await p.click('#coverStart');await p.click('#startGame');await p.waitForTimeout(350);await shot('rush');
  await recorder('rush-play',async()=>{
   await p.waitForTimeout(1200);
-  for(let i=0;i<2;i++){const c=await center(i);await p.mouse.click(c.x*1152,c.y*768);await p.waitForTimeout(180)}
-  assert.match(await p.locator('.points').innerText(),/200 pts/);await p.waitForTimeout(1000);
+  await p.locator('[data-bug=roach]').first().click({force:true});await p.waitForTimeout(180);await p.locator('[data-bug=mosquito]').first().click({force:true});
+  assert.equal(await p.locator('#score').innerText(),'250');await p.waitForTimeout(1000);
  });
- await p.click('#back');await p.setViewportSize({width:390,height:844});await shot('mobile');await p.click('#collection');await p.click('.theme-card[data-theme=cute]');await p.selectOption('#modeName','rush');await p.waitForTimeout(400);await shot('mobile-rush');assert.deepEqual(errors,[]);console.log('Browser recording complete.');
+ await p.click('#back');await p.setViewportSize({width:390,height:844});await shot('mobile');await p.click('#coverStart');await p.click('#startGame');await p.waitForTimeout(400);await shot('mobile-rush');assert.deepEqual(errors,[]);console.log('Browser recording complete.');
 }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
