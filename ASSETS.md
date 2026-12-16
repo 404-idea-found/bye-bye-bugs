@@ -18,3 +18,9 @@
 ## 背景音乐
 
 - `sounds/flowerbed-fields.mp3` — Flowerbed Fields by Zane Little Music, CC0 1.0. Source https://opengameart.org/content/flowerbed-fields-loop . The original OGG was loudness-normalized and transcoded to 128 kbps MP3 for browser playback. License https://creativecommons.org/publicdomain/zero/1.0/ .
+
+## 灭虫公司 · 连击与 DIY
+
+- 六段英文播报由离线语音合成生成，使用 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)（Apache-2.0）、预设 af_heart 和 [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx/releases) 工具。项目制作时调整了音高、速度、包络、动态和短回声，导出为 24 kHz 单声道 PCM WAV。游戏只分发成品音频，沿用项目素材使用范围。未使用商业游戏录音或模仿指定真人。
+- 对应文件为 sounds/nice.wav、amazing.wav、fire.wav、unstoppable.wav、insane.wav、legendary.wav（均在 sounds 目录）。抓虫音效由 audio.js 程序合成。碎壳、翅膀、飞溅和连击动效由 feedback.js、play.css 绘制。
+- DIY 复用已有虫子插图，在浏览器内裁剪并合成头像。新增的本地 BlazeFace 模型来源及许可见 [NOTICE](vendor/vision/NOTICE.md)。不上传原图、裁剪图或人脸数据，不写入存档与排行榜。刷新或恢复默认后清除当前设计。

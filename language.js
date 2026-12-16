@@ -7,6 +7,11 @@ export function setLanguage(id) {
 }
 export const say = (en, zh) => cn ? zh : en;
 const translations = {
+  'DIY Your Bugs!':'DIY你的虫子！','Give your bugs a familiar face.':'给虫子换上一张熟悉的脸。','Customize':'自定义',
+  'Play with your hands':'手势捕虫','Open your hand to aim. Close your hand to catch. Open again to release.':'张手瞄准，握拳捕获，再张手释放。',
+  'Click or tap to smash!':'点击或轻触，消灭虫子！','Play without a camera.':'无需摄像头。',
+  'Freeze all bugs for 5 seconds.':'让所有虫子停止移动5秒。','Turn all bugs into mosquitoes for 10 seconds.':'将所有虫子变成蚊子，持续10秒。',
+  'Ready':'就绪','Active':'使用中','Catch multiple bugs at once!':'一次抓住多只虫子！',
   'ENTER GAME':'进入游戏','← Back':'← 返回','Sound on':'声音开','Sound off':'声音关',
   'How to Play':'玩法说明','Cockroach':'蟑螂','Mosquito':'蚊子','100 points':'100 分','150 points · Faster!':'150 分 · 飞得更快！',
   'Power-ups · One at a time, once each per level':'每种道具每关限用一次，效果不可叠加',

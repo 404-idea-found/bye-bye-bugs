@@ -2,7 +2,8 @@ import {makeMusic} from './music.js';
 import {cn, tr, say, translate, bindTranslations, setLanguage} from './language.js';
 import {current, finish, setupRecords, displayRecord} from './records.js';
 import {sweep} from './swarm.js';
-import {roachToy, mosquitoToy} from './toys.js';
+import {setupFaces} from './faces.js';
+import {mosquitoToy} from './toys.js';
 import {createGame, GOAL} from './game.js';
 import {createHandOverlay} from './hand-overlay.js';
 import {startCamera} from './camera.js';
@@ -13,8 +14,7 @@ const coverImage = document.querySelector('.cover img');
 const englishAlt = coverImage.alt;
 const guideIntro = document.querySelector('.guide-heading p');
 const goal = GOAL.toLocaleString('en-US');
-document.querySelector('.goal').textContent = goal;
-const englishIntro = guideIntro.innerHTML;
+$('target').textContent = '/ '+goal;
 
 function applyLanguage() {
   document.documentElement.lang = say('en', 'zh-CN');
@@ -25,7 +25,7 @@ function applyLanguage() {
   }
   for (const id of ['en','cn']) $(id).setAttribute('aria-pressed', String(cn === (id==='cn')));
   translatePage();
-  guideIntro.innerHTML = say(englishIntro, '60 秒内拿到 <b>'+goal+' 分</b>即可过关。虫子会越跑越快，每过一关，起始速度再提高 <b>2%</b>。');
+  guideIntro.textContent=say('Catch bugs. Get '+goal+' points in 60 seconds!', '抓住虫子，60秒内获得'+goal+'分！');
   renderTools();
   displayRecord();
   sync();
@@ -50,6 +50,7 @@ const prefs = {...defaults, ...read('pop.preferences', {})};
 const music = makeMusic($('soundtrack'),()=>{prefs.bgm=false;sync();});
 function sync() {
   music.sync(prefs);
+  game.syncAudio();
   document.body.classList.toggle('reduced', prefs.reduced);
   for (const id of ['sound', 'guideSound']) {
     const enabled=prefs.effects && !prefs.mute && prefs.sfx>0 && prefs.volume>0;
@@ -64,27 +65,27 @@ function sync() {
   $('handLayer').hidden = !prefs.indicators;
   save('pop.preferences', prefs);
 }
-$('guideRoach').innerHTML = roachToy();
-$('guideMosquito').innerHTML = mosquitoToy();
+
 
 let screen = 'home', ended = false, resumeAfterDialog = false, noticeTimer;
 let camStop, camAbort, overlay, cameraHands, device = '';
 let lastScore = 0, level = 1, cameraStart = false;
 const toolDefinitions = [
   ['net', 'Wide Net', 'Next catch', 'Your next catch scoops up every bug in a quarter of the arena.', 'M4 5h18v14H4z M4 12h18M10 5v14M16 5v14M22 19l6 8'],
-  ['freeze', 'Freeze', '5s', 'Stop all bugs for 5 seconds.', 'M16 2v28M4 9l24 14M4 23L28 9M12 5l4 4 4-4M12 27l4-4 4 4M5 14l5-2-1-5M23 25l-1-5 5-2M5 18l5 2-1 5M23 7l-1 5 5 2'],
-  ['swarm', 'Swarm', '10s', 'Turn every bug into a mosquito for 10 seconds.']
+  ['freeze', 'Freeze', '5s', 'Freeze all bugs for 5 seconds.', 'M16 2v28M4 9l24 14M4 23L28 9M12 5l4 4 4-4M12 27l4-4 4 4M5 14l5-2-1-5M23 25l-1-5 5-2M5 18l5 2-1 5M23 7l-1 5 5 2'],
+  ['swarm', 'Swarm', '10s', 'Turn all bugs into mosquitoes for 10 seconds.']
 ];
 let tools;
 function renderTools() {
   tools = toolDefinitions.map(([key,name,label,description,path]) =>
-    [key,tr(name),tr(label),tr(description),path]);
+    [key,tr(name),tr('Ready'),tr(description),path]);
   $('powerGuide').replaceChildren();
   $('tools').replaceChildren();
   for (const [key, name, label, description, path] of tools) {
     const icon = path ? '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="' + path + '"/></svg>' : mosquitoToy();
     const title = '<span class="tool-icon" aria-hidden="true">' + icon + '</span><b>' + name + '</b>';
-    $('powerGuide').insertAdjacentHTML('beforeend', '<div class="' + key + '">' + title + '<small>' + description + '</small></div>');
+    const brief=key==='net' ? tr('Catch multiple bugs at once!') : description;
+    $('powerGuide').insertAdjacentHTML('beforeend', '<div title="' + description + '" class="' + key + '">' + title + '<small>' + brief + '</small></div>');
     $('tools').insertAdjacentHTML('beforeend', '<button class="' + key + '" id="' + key + '" title="' + description + '">' + title + '<small>' + label + '</small></button>');
     $(key).onclick = () => game.usePower(key);
   }
@@ -95,13 +96,13 @@ function renderPower(state) {
     const value = state[key], button = $(key);
     button.disabled = busy || value !== null;
     button.classList.toggle('active', !!value);
-    button.querySelector('small').textContent = value ? (key === 'net' ? tr('Aim now!') : say(value+'s left','剩 '+value+' 秒')) : value !== null ? tr('Used') : busy ? tr('Locked') : label;
+    button.querySelector('small').textContent = value ? (key === 'net' ? tr('Active') : say(value+'s left','剩 '+value+' 秒')) : value !== null ? tr('Used') : busy ? tr('Locked') : label;
   }
 }
 const dialog = $('dialog');
 
 function renderHud({score, time, combo, caught}) {
-  $('levelGoal').textContent = cn ? '第 '+level+' 关'+(score>=GOAL?' · 已达标':' / '+goal) : 'LV ' + level + (score >= GOAL ? ' · CLEARED' : ' / GOAL ' + goal);
+  $('levelGoal').textContent = cn ? '第 '+level+' 关'+(score>=GOAL?' · 已达标':'') : 'LV '+level+(score>=GOAL?' · CLEARED':'');
   $('levelGoal').parentElement.classList.toggle('clear', score >= GOAL);
   const seconds = Math.ceil(time);
   $('countdown').textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
@@ -115,7 +116,26 @@ function renderHud({score, time, combo, caught}) {
   }
   lastScore = score;
 }
-const game = createGame($('stage'), {settings: () => prefs, onPower: renderPower, onHud: renderHud, onEnd: summary});
+const hints = {
+  freeze: ['Try Freeze! Stop the bugs for 5 seconds.', '试试冰冻道具！让虫子停下来5秒。'],
+  net: ['Try Wide Net to catch more bugs at once!', '试试大网道具！一次抓住更多虫子。'],
+  swarm: ['Try Swarm! Mosquitoes score 150 each.', '试试蚊群！每只蚊子值150分。']
+};
+function renderHint(key) {
+  const hint=$('hint');
+  for(const name of Object.keys(hints)) $(name)?.classList.toggle('suggested',name===key);
+  hint.hidden=!key;
+  if(!key) {hint.textContent='';return;}
+  hint.textContent=say(...hints[key]);
+  const button=$(key).getBoundingClientRect();
+  const center=button.left+button.width/2;
+  const left=Math.min(innerWidth-hint.offsetWidth-6,Math.max(6,center-hint.offsetWidth/2));
+  hint.style.left=left+'px';
+  hint.style.bottom=(innerHeight-button.top+9)+'px';
+  hint.style.setProperty('--tip',(center-left)+'px');
+}
+window.addEventListener('resize',()=>renderHint(null));
+const game = createGame($('stage'), {onHint:renderHint,settings: () => prefs, onPower: renderPower, onHud: renderHud, onEnd: summary});
 
 function notify(message) {
   $('notice').textContent = tr(message);
@@ -136,7 +156,7 @@ function closeForNavigation() {
 function modal(title, html, {freeze = true, results = false} = {}) {
   if (!dialog.open) {
     resumeAfterDialog = freeze && screen === 'play' && !ended;
-    if (resumeAfterDialog) game.pause();
+    if (resumeAfterDialog) {game.pause();music.pause(prefs);}
     dialog.showModal();
   }
   dialog.classList.toggle('results', results);
@@ -179,6 +199,7 @@ function guide() {
   closeForNavigation();
   disableCamera(); game.stop(); ended = false;
   showScreen('guide');
+  game.unlockAudio();
   music.enter(prefs);
   updatePlayer();
   $('guideTitle').setAttribute('tabindex', '-1');
@@ -195,6 +216,7 @@ $('mouseInstead').onclick = () => { cameraStart = false; start(); };
 $('retryCamera').onclick = start;
 
 function start() {
+  game.unlockAudio();
   music.enter(prefs);
   setup.close();
   closeForNavigation();
@@ -213,10 +235,12 @@ function beginLevel() {
   showScreen('play');
   game.start(level);
 }
+setupFaces(modal,closeModal);
 const profile = setupRecords(modal, closeModal, updatePlayer, guide);
 applyLanguage();
 let prompted = false;
 $('coverStart').onclick = () => {
+  game.unlockAudio();
   music.enter(prefs);
   $('coverStart').disabled=true;
   sweep(guide,prefs.reduced,()=>{
@@ -279,7 +303,7 @@ $('pause').onclick = () => {
   $('restart').onclick = start;
 };
 $('help').onclick = () => {
-  modal('How to Play', '<p><strong>Camera:</strong> Open your hand to aim at a bug. Close your whole hand to catch it, then open it for the next catch.</p>' +
+  modal(tr('How to Play'), '<p><strong>Camera:</strong> Open your hand to aim at a bug. Close your whole hand to catch it, then open it for the next catch.</p>' +
     '<p><strong>Mouse:</strong> Click on a bug to catch it, or tap it on a touchscreen. Both controls work during the same round.</p>' +
     '<p>Catch cockroaches for 100 points and faster mosquitoes for 150 points. Score ' + goal + ' in 60 seconds. Each new level is 2% faster.</p>' +
     '<p>Use each power-up once per level. Finish one before using another.</p>' +

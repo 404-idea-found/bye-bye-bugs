@@ -1,6 +1,9 @@
 // A voice combines a short pressure impulse with one or more material-specific layers.
 // Layer fields are delay, duration, gain, start frequency, end frequency and texture.
+import {calls} from './feedback.js';
 const voices = {
+  crunch:[[0,.045,.54,0,0,'air'],[.015,.057,.37,0,0,'cloth'],[.029,.038,.4,0,0,'air'],[.05,.03,.27,0,0,'air'],[.02,.165,.55,245,54,'wobble'],[.061,.08,.22,630,154]],
+  smack:[[0,.04,.55,0,0,'air'],[0,.073,.49,366,83],[.018,.086,.32,520,138,'wobble'],[.042,.038,.18,910,328]],
   bubble:[[0,.065,.44,830,165],[.008,.088,.23,1840,590,'air']],
   jelly:[[0,.15,.44,236,81],[.014,.12,.32,438,139,'wobble'],[.003,.058,.19,0,0,'cloth']],
   grumpy:[[0,.106,.46,177,75],[0,.09,.30,0,0,'cloth'],[.034,.09,.13,323,182,'wobble']],
@@ -19,7 +22,7 @@ const voices = {
   arrival:[[0,.21,.22,392,420],[.096,.23,.20,523,550],[.169,.31,.16,784,798]],
   finish:[[0,.25,.24,523,508],[.13,.32,.19,659,645],[.24,.38,.16,784,771]]
 };
-export const families = Object.keys(voices).slice(0,8);
+export const families = Object.keys(voices).slice(2,10);
 export function synthesize(name,rate=24000){
   const layers=voices[name];
   const duration=Math.max(...layers.map(([delay,length])=>delay+length));
@@ -47,22 +50,47 @@ export function synthesize(name,rate=24000){
   return data;
 }
 export function makeAudio(settings){
-  let ctx,bus,limiter; const buffers=new Map(), playing=new Set();
+  let ctx,bus,limiter,speaker; const buffers=new Map(), playing=new Set();
   function unlock(){
     if(!ctx){ const Audio=window.AudioContext||window.webkitAudioContext; if(!Audio)return;
       ctx=new Audio();bus=ctx.createGain();limiter=ctx.createDynamicsCompressor();
       bus.connect(limiter);limiter.connect(ctx.destination);
+      if(ctx.decodeAudioData) for(const name of calls) {
+        fetch(new URL('./sounds/'+name+'.wav',import.meta.url))
+          .then(response=>response.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes))
+          .then(buf=>buffers.set(name,buf)).catch(()=>{});
+      }
+      sync();
     }
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   }
-  return {unlock,play(name,pitch=1,position=.5){
-    const s=settings();if(!ctx||s.mute||s.effects===false||!s.volume||playing.size>=12||ctx.state!=='running')return;
+  function sync(){
+    if (!ctx) return;
+    const s=settings();
+    const level=s.mute || s.effects===false ? 0 : s.volume*(s.sfx??1);
+    bus.gain.setTargetAtTime(level,ctx.currentTime,.006);
+    if(!level) silence();
+  }
+  function silence(){
+    for(const src of playing) src.stop();
+    playing.clear();
+    speaker=null;
+  }
+  function announce(name){
+    if(!buffers.has(name)) return;
+    speaker?.stop();
+    speaker=play(name,1,.5,true);
+  }
+  function play(name,pitch=1,position=.5,spoken=false){
+    const s=settings();if(!ctx||s.mute||s.effects===false||!s.volume||!s.sfx||(!spoken && playing.size>=11)||ctx.state!=='running')return;
     if(!buffers.has(name)){const wave=synthesize(name);const buf=ctx.createBuffer(1,wave.length,24000);
       buf.copyToChannel(wave,0);buffers.set(name,buf);}
-    bus.gain.setTargetAtTime(Math.min(1,s.volume),ctx.currentTime,.01);
-    const src=ctx.createBufferSource(),gain=ctx.createGain();gain.gain.value=.6*(s.sfx??1);
-    src.buffer=buffers.get(name);src.playbackRate.value=pitch*(.97+.06*Math.random());
+    sync();
+    const src=ctx.createBufferSource(),gain=ctx.createGain();gain.gain.value=spoken ? .91 : .58/Math.sqrt(1+playing.size*.48);
+    src.buffer=buffers.get(name);src.playbackRate.value=spoken ? 1 : pitch*(.93+.14*Math.random());
     const pan=ctx.createStereoPanner?.();
-    src.connect(gain);if(pan){pan.pan.value=Math.max(-.75,Math.min(.75,(position-.5)*1.5));gain.connect(pan);pan.connect(bus);}else gain.connect(bus);playing.add(src);src.onended=()=>{playing.delete(src);src.disconnect();gain.disconnect();pan?.disconnect()};src.start();
-  },silence(){for(const src of playing)src.stop();}};
+    src.connect(gain);if(pan){pan.pan.value=Math.max(-.75,Math.min(.75,(position-.5)*1.5));gain.connect(pan);pan.connect(bus);}else gain.connect(bus);playing.add(src);src.onended=()=>{if(speaker===src) speaker=null;playing.delete(src);src.disconnect();gain.disconnect();pan?.disconnect()};src.start();
+    return src;
+  }
+  return {unlock,play,silence,announce,sync};
 }

@@ -1,0 +1,145 @@
+.score-line {display:flex; align-items:baseline; justify-content:center; gap:.32em; white-space:nowrap}
+.score-line b {font-size:clamp(14px,1.45vw,21px); color:#875124}
+.score-stat.clear .score-line b {color:#34704b}
+#tools button {min-height:46px}
+#hint {
+  position:fixed; width:max-content; max-width:min(265px,92vw); z-index:6;
+  padding:9px 14px; background:#fff7d9; border:2px solid var(--ink);
+  border-radius:16px; font-size:14px; text-align:center; pointer-events:none;
+  box-shadow:0 3px #69381740; text-wrap:balance;
+}
+#hint::after {content:"";position:absolute;top:100%;left:var(--tip);margin:-5px 0 0 -6px;width:10px;height:10px;
+  border:solid var(--ink);border-width:0 2px 2px 0;background:#fff7d9;transform:rotate(45deg)}
+#tools button.suggested {outline:3px solid #ffb329;animation:hint-glow .72s ease-in-out alternate 5}
+@keyframes hint-glow {to {box-shadow:0 0 15px 5px #ffbc48;transform:translateY(-3px)}}
+.diy-card {
+  background:#fff1c7; border:2px solid #d49a46; border-radius:18px; margin-top:14px;
+  display:flex; align-items:center; padding:6px 13px; text-align:left; gap:12px;
+}
+.diy-card small {display:block; margin-top:2px; color:#795033}
+#diySample {width:50px; height:50px; flex:none; transform:rotate(-17deg); border-radius:50%;
+  background:#fffaf2; box-shadow:0 2px #edbc74; position:relative}
+#diySample::after {content:"✦";position:absolute;top:-5px;right:-3px;color:#ec793d; font-size:21px}
+#customize {margin-left:auto;background:var(--yellow);min-height:42px}
+.costume {display:block; width:100%;height:100%;position:relative;line-height:0;container-type:inline-size}
+.costume .portrait {position:absolute; width:47%; aspect-ratio:1; left:26.5%; top:11%;
+  object-fit:cover; border-radius:50% 50% 47% 47%; border:2.7cqw solid #754426;
+  background:#ffdfad; box-shadow:0 2cqw 0 #4f271740;pointer-events:none}
+.costume.mosquito .portrait {width:42%;left:29%;top:17%;background:#d5eafa}
+#dialog:has(#editor) {width:min(94vw,540px);padding:22px;overscroll-behavior:contain}
+#editor {text-align:center}
+.portraits {display:flex;align-items:center;gap:14px;padding:12px;background:#ffeed1;border-radius:18px;border:2px dashed #d4a775}
+.cropArea {width:30%;position:relative;flex:none;overflow:hidden;border-radius:50%;border:2px solid #98633b;background:var(--paper)}
+.cropArea canvas {width:100%;height:auto;display:block}
+#choosePrompt {position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;font-size:30px}
+#choosePrompt small {font-size:10px}
+#photo {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.cropArea:focus-within {outline:3px solid #267a87}
+#liveBugs {flex:1;display:flex;justify-content:center}
+#liveBugs>div {width:50%;max-width:146px;aspect-ratio:1}
+#species,.photoButtons {display:flex;gap:6px;justify-content:center;margin:11px 0}
+#species button {flex:1;border:2px solid #ba8d68;border-radius:13px;background:#fffef9;padding:7px 3px;font-size:14px}
+#species button[aria-pressed=true] {background:var(--yellow);border-color:var(--ink);box-shadow:0 2px var(--ink)}
+#photoStatus {font-size:14px;margin:8px 0;color:#8c391e}
+#editor button, #editor select {min-height:44px}
+#editor .privacy-note {margin-top:10px;color:#755039}
+#sliders label {padding:1px 0; min-height:38px}
+#sliders input {max-width:68%;width:68%;height:30px}
+#editor .modal-actions {margin-top:12px}
+#editor .modal-actions button {font-size:14px;padding:8px 12px}
+#stage,#stage button {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pop-echo {animation:flatten .55s ease-out both;z-index:4;transform-origin:50% 55%}
+.pop-echo .mosquito-wings {transform-origin:50% 50%;animation:fold .22s ease-out forwards}
+@keyframes fold {to{transform:scaleX(.28) rotate(22deg)}}
+@keyframes flatten {
+  0% {transform:rotate(var(--rotation))}
+  15% {transform:rotate(var(--rotation)) scale(calc(1 + var(--force)*.45),calc(1 - var(--force)*.72))}
+  33% {transform:rotate(var(--rotation)) scale(1.08,.58);opacity:.92}
+  100% {transform:rotate(var(--rotation)) scale(1.03,.30);opacity:0}
+}
+.combo-call {
+  position:absolute; z-index:5; left:50%; top:20%; pointer-events:none; transform:translate(-50%,-50%);
+  white-space:nowrap; font-size:min(7.4vw,calc(34px + var(--tier)*5px));font-weight:1000;
+  letter-spacing:-.04em;color:var(--accent);paint-order:stroke fill;-webkit-text-stroke:.15em #632916;
+  text-shadow:0 .12em #662d16,0 .18em #ffe394; animation:combo-pop .84s both;
+}
+.combo-call i {position:absolute;z-index:-1;left:48%;top:28%;font:900 .52em/1 system-ui;animation:confetti .76s ease-out both}
+@keyframes confetti {from{transform:rotate(var(--angle)) translateX(2em)}
+  to{transform:rotate(var(--angle)) translateX(calc(2em + var(--punch)*3.5em));opacity:0}}
+@keyframes combo-pop {
+  0% {transform:translate(-50%,-50%) scale(calc(1 - .65*var(--punch))) rotate(-5deg)}
+  22% {transform:translate(-50%,-50%) scale(calc(1 + .15*var(--punch))) rotate(-4deg)}
+  55% {opacity:1;transform:translate(-50%,-50%) rotate(-3deg)}
+  100% {opacity:0;transform:translate(-50%,calc(-50% - var(--punch)*42%))}
+}
+.reduced :is(.combo-call,#tools button.suggested) {animation:none}
+.play-screen {height:100dvh;min-height:0;grid-template-rows:auto minmax(0,1fr) auto}
+.game-header {padding-top:max(9px,env(safe-area-inset-top))}
+dialog {max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+@media (max-width:1050px), (pointer:coarse) {
+  .game-actions button,.utility-controls button,#view,#cam,.home-tools .small-button,#quickSettings button,
+  dialog button,.guide-nav button {min-height:44px}
+  #quickSettings #adjust {width:44px}
+  .guide-nav, .home-tools {padding-top:env(safe-area-inset-top)}
+  .guide-screen {padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  #startGame {order:-1}
+  #play .game-header,#play .game-footer {padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
+}
+@media (max-width:760px) {
+  #quickSettings {gap:2px;padding:2px}
+  #quickSettings button {min-width:44px;padding:0 5px;font-size:12px}
+  .score-line {gap:2px}
+  .score-line b {font-size:12px}
+  .stat strong {font-size:clamp(16px,4.8vw,22px)}
+  .score-stat {flex-grow:1.87}
+  .game-header {padding-block:max(4px,env(safe-area-inset-top)) 5px}
+  #play .game-footer {gap:6px}
+  #cam,.utility-controls .small-button {padding:4px 6px;font-size:12px}
+  .utility-controls .small-button {min-width:44px}
+  #view {max-width:102px}
+  .guide-card .sub {margin:12px 0 7px;font-size:15px}
+  #powerGuide small {font-size:12px}
+  .diy-card {padding:6px; gap:7px; margin-top:10px}
+  .diy-card strong {font-size:15px}
+  .diy-card small {font-size:12px}
+  #diySample {width:36px;height:36px}
+  #customize {font-size:13px;padding:6px;min-height:44px}
+  .privacy-note {margin-top:12px}
+  #dialog:has(#editor) {padding:15px}
+  #dialog #modalTitle {font-size:25px;margin-bottom:12px}
+  #editor .modal-actions {gap:6px}
+  #editor .modal-actions button {font-size:13px;padding:6px 8px}
+  #species button {font-size:13px}
+  dialog input[type=password],dialog input[type=text],dialog select {font-size:16px}
+  .dialog-close {width:44px;top:3px;right:4px}
+  .portraits {padding:6px;gap:6px}
+  #choosePrompt small {font-size:8px}
+}
+@media(max-width:450px) {
+  #quickSettings #guideMusic,#quickSettings #guideSound {min-width:64px;font-size:11px}
+  .cover-start::before {content:'';position:absolute;inset:-14px 0}
+  .game-footer .camera-controls {gap:2px}
+  #cam,.utility-controls .small-button {font-size:11px;padding:4px}
+}
+@media (orientation:landscape) and (max-height:530px) {
+  .game-header {display:flex;justify-content:space-between;padding-block:3px}
+  .game-brand {display:none}
+  .game-stats {flex:1;max-width:530px;gap:4px}
+  .stat {padding:2px;min-width:0;flex:1}
+  .score-stat {flex:1.8}
+  .stat strong {font-size:18px}
+  .stat span {font-size:9px}
+  .game-actions button {padding:4px 8px}
+  .game-footer {display:flex;flex-wrap:nowrap;gap:4px;padding-block:4px max(5px,env(safe-area-inset-bottom))}
+  #tools {flex:1;gap:4px;order:0}
+  #tools button {font-size:12px;display:flex;flex-direction:column;gap:2px}
+  #tools .tool-icon {display:none}
+  #cam,#view,.utility-controls .small-button {padding:3px;font-size:11px}
+  .camera-controls,.utility-controls {gap:4px}
+  .home-tools {padding-inline:max(0px,env(safe-area-inset-left)) max(0px,env(safe-area-inset-right))}
+}
+@media (orientation:landscape) and (max-height:530px) and (max-width:700px) {
+  .game-footer {flex-wrap:wrap}
+  #tools {order:-1;flex-basis:100%}
+  .camera-controls {flex-wrap:nowrap}
+}

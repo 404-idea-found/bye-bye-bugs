@@ -1,5 +1,7 @@
 import {cn} from './language.js';
-import {roachToy, mosquitoToy} from './toys.js';
+import {bugArt} from './faces.js';
+import {createAssistance} from './assistance.js';
+import {crossed, impact, paintImpact, celebrate} from './feedback.js';
 import {makeAudio} from './audio.js';
 
 export const ROUND_SECONDS = 60;
@@ -7,12 +9,12 @@ export const GOAL = 2000;
 const compactArena = (width, height) => width < 760 || height < 350;
 export const population = (width, height) => compactArena(width, height) ? 6 : 7;
 export const BUGS = Object.freeze({
-  roach: {name: 'Cockroach', points: 100, speed: 1, size: 1.08, color: '#e6a454', voice: 'slap'},
-  mosquito: {name: 'Mosquito', points: 150, speed: 1.48, size: .90, color: '#78becd', voice: 'fruit'}
+  roach: {name: 'Cockroach', points: 100, speed: 1, size: 1.08, color: '#e6a454', voice: 'crunch'},
+  mosquito: {name: 'Mosquito', points: 150, speed: 1.48, size: .90, color: '#78becd', voice: 'smack'}
 });
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const random = (min, max) => min + (max - min) * Math.random();
-const artwork = kind => kind === 'mosquito' ? mosquitoToy() : roachToy();
+const artwork = kind => bugArt(kind);
 
 export function difficultyAt(elapsed) {
   return 1 + .8 * Math.pow(clamp(elapsed / ROUND_SECONDS, 0, 1), 1.25);
@@ -22,7 +24,7 @@ export function bugSpeed(kind, elapsed, width, height, level = 1) {
   return base * BUGS[kind].speed * difficultyAt(elapsed) * 1.02 ** (level - 1);
 }
 
-export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) {
+export function createGame(stage, {onHud, onEnd, onPower = () => {}, onHint = () => {}, settings}) {
   const audio = makeAudio(settings);
   const layer = document.createElement('div');
   const canvas = document.createElement('canvas');
@@ -35,7 +37,16 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
   const net = document.createElement('div');
   net.className = 'net-preview';
   layer.append(net);
-  let level, powers, powerKey;
+  let level, powers, powerKey, assistance, celebration;
+  let marks = [], lastVibration = -1;
+  function announce(previous) {
+    const tier = crossed(previous, combo);
+    if (tier < 0) return;
+    celebration?.el.remove();
+    celebration = celebrate(layer, tier, settings());
+    celebration.until = age + .84;
+    audio.announce(celebration.voice);
+  }
   function powerHud() {
     const remaining = key => powers[key] === null ? null : Math.max(0, Math.ceil(powers[key] - age));
     const state = {net: powers.net, freeze: remaining('freeze'), swarm: remaining('swarm')};
@@ -57,7 +68,9 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
     const targets = aimNet(x, y);
     powers.net = false;
     powerHud();
-    targets.forEach(catchBug);
+    const prior = age - lastPop < 1.7 ? combo : 0;
+    for (const bug of targets) catchBug(bug, true);
+    if (targets.length) announce(prior);
     return true;
   }
   function transformBug(bug, kind) {
@@ -74,6 +87,7 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
   function usePower(key) {
     if (!active || paused || powers[key] !== null) return;
     if (powers.net || age < powers.freeze || age < powers.swarm) return;
+    assistance.dismiss();
     if (key === 'net') {
       powers.net = true;
       aimNet(width / 2, height / 2);
@@ -113,6 +127,8 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
         bug.el.style.width = bug.el.style.height = 2 * bug.r + 'px';
       }
       hands.clear();
+      if (powers.net) aimNet(width/2,height/2);
+      for (const bug of bugs) renderBug(bug);
     }
     const dpr = Math.min(window.devicePixelRatio || 1, settings().quality === 'low' ? 1 : 2);
     if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
@@ -125,7 +141,7 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
     let best = null, bestDistance = Infinity;
     for (const bug of bugs) {
       const distance = Math.hypot(bug.x - x, bug.y - y);
-      const reach = bug.r + (camera ? clamp(bug.r * .24, 16, 29) : 10);
+      const reach = bug.r + (camera ? clamp(bug.r * .31, 18, 30) : 10);
       if (distance <= reach && distance < bestDistance) {
         best = bug;
         bestDistance = distance;
@@ -161,6 +177,7 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
       phase: random(0, 6), born: age < powers.freeze ? age - 1 : age, nextWander: 0, heading, turn: 0, focus: null};
     if (age < powers.swarm) transformBug(bug, 'mosquito');
     el.onclick = e => {
+      if (e?.detail && e.pointerType === 'touch') return;
       audio.unlock();
       if (!powers.net) return catchBug(bug);
       if (!e?.detail) { e?.stopPropagation(); cast(bug.x, bug.y); }
@@ -177,30 +194,31 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
   }
   function burst(bug, label) {
     const intensity = settings().intensity ?? 1;
-    const n = Math.round((settings().reduced ? 5 : 25) * intensity);
-    for (let i = 0; i < n; i++) {
-      const angle = random(0, Math.PI * 2), velocity = random(35, 185);
-      effects.push({x: bug.x, y: bug.y, vx: velocity * Math.cos(angle), vy: velocity * Math.sin(angle) - 40,
-        color: i % 3 === 0 ? '#fffaf1' : BUGS[bug.kind].color, life: random(.3, .65), size: random(3, 8)});
+    if (intensity > 0) {
+      marks.push(impact(bug, settings()));
+      if (marks.length > 12) marks.shift();
     }
-    if (!settings().reduced && intensity > 0) {
-      effects.push({x: bug.x, y: bug.y, vx: 0, vy: 0, life: .42, ring: true, r: bug.r, color: BUGS[bug.kind].color});
-    }
-    effects.push({x: bug.x, y: bug.y - bug.r * .3, vx: 0, vy: settings().reduced ? 0 : -38,
+    const compact = compactArena(width,height);
+    const margin = compact ? 36 : 88;
+    if (compact) label = '+' + BUGS[bug.kind].points;
+    effects = effects.filter(e => Math.abs(e.x-bug.x) > margin*1.6 || Math.abs(e.y-(bug.y-bug.r*.8)) > 28);
+    effects.push({x: clamp(bug.x, margin, width-margin), y: clamp(bug.y - bug.r * .8, 27, height-19), vx: 0, vy: settings().reduced ? 0 : -38,
       life: .8, label, color: BUGS[bug.kind].color, punch: settings().reduced ? 0 : intensity});
-    if (effects.length > 220) effects.splice(0, effects.length - 220);
+    if (effects.length > 10) effects.splice(0, effects.length - 10);
   }
-  function catchBug(bug) {
+  function catchBug(bug, batch = false) {
     if (!active || paused || !bugs.includes(bug)) return false;
     bugs.splice(bugs.indexOf(bug), 1);
     bug.el.remove();
     if (!settings().reduced && (settings().intensity ?? 1) > 0) {
       const echo = document.createElement('div');
-      echo.className = 'pop-echo';
+      echo.className = 'pop-echo ' + bug.kind;
       echo.innerHTML = artwork(bug.kind);
       echo.style.cssText = 'left:' + (bug.x - bug.r) + 'px;top:' + (bug.y - bug.r) + 'px;width:' + 2 * bug.r + 'px;height:' + 2 * bug.r + 'px';
+      echo.style.setProperty('--rotation',bug.angle+'deg');
+      echo.style.setProperty('--force', settings().intensity ?? .8);
       layer.insertBefore(echo, canvas);
-      echoes.push({el: echo, until: age + .21});
+      echoes.push({el: echo, until: age + .55});
       if (echoes.length > 6) echoes.shift().el.remove();
     }
     const type = BUGS[bug.kind];
@@ -212,37 +230,34 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
     stats.maxCombo = Math.max(combo, stats.maxCombo);
     burst(bug, (cn ? '抓到了！+' : bug.kind === 'mosquito' ? 'ZAP! +' : 'SQUISH! +') + type.points);
     audio.play(type.voice, 1, bug.x / width);
-    if (combo === 3 || combo % 5 === 0) audio.play('combo');
+    assistance.caught(age);
+    if (!batch) announce(combo-1);
     if (bugs.length === population(width, height) - 1) spawnAt = age + .14;
     hud();
     return true;
   }
   function drawEffects(dt) {
     ctx.clearRect(0, 0, width, height);
+    marks = marks.filter(mark => paintImpact(ctx,mark,dt));
+    if (celebration && age >= celebration.until) {
+      celebration.el.remove();
+      celebration=null;
+    }
     effects = effects.filter(effect => {
       effect.life -= dt;
       if (effect.life <= 0) return false;
-      effect.x += effect.vx * dt; effect.y += effect.vy * dt;
-      if (!effect.label && !effect.ring) effect.vy += 150 * dt;
+      effect.y += effect.vy * dt;
       ctx.save();
-      ctx.translate(effect.x, effect.y);
+      ctx.translate(effect.x, Math.max(19,effect.y));
       ctx.globalAlpha = Math.min(1, effect.life * 4);
-      if (effect.ring) {
-        ctx.beginPath(); ctx.arc(0, 0, effect.r * (1.7 - effect.life * 2.5), 0, Math.PI * 2);
-        ctx.strokeStyle = effect.color; ctx.lineWidth = effect.life * 10; ctx.stroke();
-      } else if (effect.label) {
-        const elapsed = .8 - effect.life;
-        const stretch = 1 + effect.punch * Math.exp(-elapsed * 10) * Math.sin(elapsed * 34 - .65) * .42;
-        ctx.scale(stretch, 1 / Math.sqrt(stretch));
-        ctx.font = '900 22px ui-rounded, system-ui';
-        ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-        ctx.lineWidth = 7; ctx.strokeStyle = '#643920'; ctx.strokeText(effect.label, 0, 1);
-        ctx.lineWidth = 3; ctx.strokeStyle = '#fffaf1'; ctx.strokeText(effect.label, 0, 0);
-        ctx.fillStyle = '#ffc64e'; ctx.fillText(effect.label, 0, 0);
-      } else {
-        ctx.rotate(effect.life * 3); ctx.fillStyle = effect.color; ctx.beginPath();
-        ctx.ellipse(0, 0, effect.size, effect.size * .7, 0, 0, Math.PI * 2); ctx.fill();
-      }
+      const elapsed = .8 - effect.life;
+      const stretch = 1 + effect.punch * Math.exp(-elapsed * 10) * Math.sin(elapsed * 34 - .65) * .42;
+      ctx.scale(stretch, 1 / Math.sqrt(stretch));
+      ctx.font = compactArena(width,height) ? '900 18px system-ui' : '900 22px ui-rounded, system-ui';
+      ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 7; ctx.strokeStyle = '#643920'; ctx.strokeText(effect.label, 0, 1);
+      ctx.lineWidth = 3; ctx.strokeStyle = '#fffaf1'; ctx.strokeText(effect.label, 0, 0);
+      ctx.fillStyle = '#ffc64e'; ctx.fillText(effect.label, 0, 0);
       ctx.restore(); return true;
     });
   }
@@ -251,6 +266,7 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
     const scale = clamp((age - bug.born) * 7, .42, 1);
     const wobble = reduced ? 0 : Math.sin(age * (bug.kind === 'mosquito' ? 12 : 9) + bug.phase) * 5;
     const angle = Math.atan2(bug.vy, bug.vx) * 180 / Math.PI + 90 + wobble;
+    bug.angle=angle;
     bug.el.classList.toggle('approach', !!bug.focus);
     bug.el.style.transform = 'translate(' + (bug.x - bug.r) + 'px,' + (bug.y - bug.r) + 'px) rotate(' + angle + 'deg) scale(' + scale + ')';
   }
@@ -262,7 +278,7 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
     const wasSwarm = age < powers.swarm;
     age = Math.min(ROUND_SECONDS, age + elapsed);
     if (age >= ROUND_SECONDS) {
-      audio.play('finish'); hud(); active = false; hands.clear(); onEnd({...stats}); return;
+      assistance.dismiss(); audio.silence(); audio.play('finish'); hud(); active = false; hands.clear(); onEnd({...stats}); return;
     }
     if (wasSwarm && age >= powers.swarm) bugs.forEach(b => transformBug(b, b.original));
     powerHud();
@@ -316,7 +332,8 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
       renderBug(bug);
     }
     if (age - lastPop >= 1.7) combo = 0;
-    drawEffects(dt); hud(); raf = requestAnimationFrame(step);
+    assistance.tick(age,stats,powers,bugs,width,height,GOAL,ROUND_SECONDS);
+    drawEffects(elapsed); hud(); raf = requestAnimationFrame(step);
   }
   function move(id, nx, ny) {
     if (!active || paused) return false;
@@ -328,6 +345,7 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
   function pinch(id, nx, ny) {
     if (!active || paused) return false;
     const x = nx * width, y = ny * height, hand = hands.get(id);
+    assistance.attempt(age);
     if (powers.net) return cast(x, y);
     const direct = nearest(x, y, true), recent = hand?.recent;
     const stillNear = recent && bugs.includes(recent) && age - hand.seenAt <= .18 &&
@@ -337,7 +355,25 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
     hands.delete(id);
     return catchBug(target);
   }
+  // Resolve touch on contact, before a moving button can leave the finger.
+  layer.onpointerdown = e => {
+    if (!active || paused || e.button !== 0) return;
+    assistance.attempt(age);
+    if (e.pointerType !== 'touch') return;
+    e.preventDefault();
+    audio.unlock();
+    const box = layer.getBoundingClientRect();
+    const x = e.clientX-box.left, y = e.clientY-box.top;
+    const prior = stats.caught;
+    if (powers.net) cast(x,y);
+    else catchBug(nearest(x,y,false));
+    if (stats.caught > prior && !settings().reduced && age-lastVibration > .13) {
+      lastVibration=age;
+      navigator.vibrate?.(9);
+    }
+  };
   layer.onclick = e => {
+    if (e.pointerType === 'touch') return;
     if (!active || paused || !powers.net) return;
     const rect = layer.getBoundingClientRect();
     cast(e.clientX - rect.left, e.clientY - rect.top);
@@ -352,15 +388,21 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
   function stop() {
     cancelAnimationFrame(raf); active = false; paused = false; hands.clear(); audio.silence();
     bugs.forEach(bug => bug.el.remove()); echoes.forEach(echo => echo.el.remove());
-    bugs = []; echoes = []; effects = []; layer.remove();
+    assistance?.interrupt();
+    celebration?.el.remove(); celebration=null;
+    bugs = []; echoes = []; effects = []; marks=[]; layer.remove();
+    ctx.clearRect(0,0,width,height);
   }
   return {
-    usePower,
+    usePower, unlockAudio: audio.unlock,
     start(nextLevel = 1) {
       level = nextLevel;
       powers = {net: null, freeze: null, swarm: null};
       powerKey = '';
-      stop(); stage.append(layer); active = true; age = 0; lastHud = ''; resize(); audio.unlock();
+      stop();
+      lastVibration=-1;
+      assistance=createAssistance(onHint);
+      stage.append(layer); active = true; age = 0; lastHud = ''; resize(); audio.unlock();
       powerHud();
       stats = {score: 0, caught: 0, roach: 0, mosquito: 0, maxCombo: 0};
       combo = 0; lastPop = -5; spawnAt = 0;
@@ -369,9 +411,14 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) 
       }
       prev = performance.now(); hud(); raf = requestAnimationFrame(step);
     },
-    pause() { if (!active || paused) return; paused = true; cancelAnimationFrame(raf); hands.clear(); audio.silence(); },
+    pause() { if (!active || paused) return; paused = true; assistance.interrupt(); cancelAnimationFrame(raf); hands.clear(); audio.silence(); },
     resume() { if (!active || !paused) return; paused = false; prev = performance.now(); raf = requestAnimationFrame(step); },
-    stop, move, pinch, lost: id => hands.delete(id)
+    stop, move, pinch,
+    syncAudio:audio.sync,
+    lost(id) {
+      hands.delete(id);
+      if (![...hands.keys()].some(key => key !== 'mouse')) assistance?.interrupt();
+    }
   };
 }
 
