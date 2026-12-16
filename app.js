@@ -25,7 +25,8 @@ function applyLanguage() {
   }
   for (const id of ['en','cn']) $(id).setAttribute('aria-pressed', String(cn === (id==='cn')));
   translatePage();
-  guideIntro.textContent=say('Catch bugs. Get '+goal+' points in 60 seconds!', '抓住虫子，60秒内获得'+goal+'分！');
+  guideIntro.textContent=say('Score '+goal+' points in 60 seconds to pass. Bugs speed up as you play and start 2% faster each level.',
+    '60 秒内抓虫拿到 '+goal+' 分就能过关。虫子会越跑越快，每过一关，起始速度再提高 2%。');
   renderTools();
   displayRecord();
   sync();
@@ -305,11 +306,11 @@ $('pause').onclick = () => {
 $('help').onclick = () => {
   modal(tr('How to Play'), '<p><strong>Camera:</strong> Open your hand to aim at a bug. Close your whole hand to catch it, then open it for the next catch.</p>' +
     '<p><strong>Mouse:</strong> Click on a bug to catch it, or tap it on a touchscreen. Both controls work during the same round.</p>' +
-    '<p>Catch cockroaches for 100 points and faster mosquitoes for 150 points. Score ' + goal + ' in 60 seconds. Each new level is 2% faster.</p>' +
+    '<p>Catch cockroaches for 100 points and faster mosquitoes for 150 points. Score ' + goal + ' in 60 seconds. Bugs speed up during the round. Each new level starts 2% faster.</p>' +
     '<p>Use each power-up once per level. Finish one before using another.</p>' +
     tools.map(([, name, , desc]) => '<p><strong>' + name + '</strong> · ' + desc + '</p>').join('')  +
     '<div class="modal-actions"><button class="primary-button" id="resumeGuide">Resume Game</button></div>');
-  if (cn) $('panel').querySelectorAll('p')[2].textContent='蟑螂 100 分，蚊子 150 分。60 秒内拿到 '+goal+' 分即可过关。每关速度提高 2%。';
+  if (cn) $('panel').querySelectorAll('p')[2].textContent='蟑螂 100 分，蚊子 150 分。60 秒内拿到 '+goal+' 分即可过关。虫子会越跑越快，每过一关，起始速度再提高 2%。';
   $('resumeGuide').onclick = closeModal;
 };
 

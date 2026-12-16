@@ -56,7 +56,7 @@ export function makeAudio(settings){
       ctx=new Audio();bus=ctx.createGain();limiter=ctx.createDynamicsCompressor();
       bus.connect(limiter);limiter.connect(ctx.destination);
       if(ctx.decodeAudioData) for(const name of calls) {
-        fetch(new URL('./sounds/'+name+'.wav',import.meta.url))
+        fetch(new URL('./sounds/'+name+'.wav?v=arcade2',import.meta.url))
           .then(response=>response.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes))
           .then(buf=>buffers.set(name,buf)).catch(()=>{});
       }

@@ -8,8 +8,8 @@ export function setLanguage(id) {
 export const say = (en, zh) => cn ? zh : en;
 const translations = {
   'DIY Your Bugs!':'DIY你的虫子！','Give your bugs a familiar face.':'给虫子换上一张熟悉的脸。','Customize':'自定义',
-  'Play with your hands':'手势捕虫','Open your hand to aim. Close your hand to catch. Open again to release.':'张手瞄准，握拳捕获，再张手释放。',
-  'Click or tap to smash!':'点击或轻触，消灭虫子！','Play without a camera.':'无需摄像头。',
+  'Grab bugs in midair':'握拳抓虫','Aim your open hand at a bug on screen. Make a fist to catch it. Open your hand for the next one.':'张开手掌，对准屏幕上的虫子，握拳抓住它。再张开手，准备抓下一只。',
+  'Click or tap a bug':'点一下，抓一只','Click a bug with your mouse or tap it with your finger. No camera needed.':'用鼠标点击虫子，或用手指轻点屏幕上的虫子。无需摄像头。',
   'Freeze all bugs for 5 seconds.':'让所有虫子停止移动5秒。','Turn all bugs into mosquitoes for 10 seconds.':'将所有虫子变成蚊子，持续10秒。',
   'Ready':'就绪','Active':'使用中','Catch multiple bugs at once!':'一次抓住多只虫子！',
   'ENTER GAME':'进入游戏','← Back':'← 返回','Sound on':'声音开','Sound off':'声音关',
