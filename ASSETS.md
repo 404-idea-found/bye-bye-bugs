@@ -14,3 +14,7 @@
 - The cockroach illustration reuses the team's Roach Patrol vector artwork. The new mosquito is drawn in the same cartoon style, using the team's cover as the visual reference.
 - The existing MediaPipe hand-tracking runtime and model are unchanged. Camera processing stays in the browser.
 
+
+## 背景音乐
+
+- `sounds/flowerbed-fields.mp3` — Flowerbed Fields by Zane Little Music, CC0 1.0. Source https://opengameart.org/content/flowerbed-fields-loop . The original OGG was loudness-normalized and transcoded to 128 kbps MP3 for browser playback. License https://creativecommons.org/publicdomain/zero/1.0/ .

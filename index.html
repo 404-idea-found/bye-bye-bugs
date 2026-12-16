@@ -8,54 +8,72 @@
   <link rel="stylesheet" href="./arcade.css">
 </head>
 <body>
+  <audio id="soundtrack" src="./sounds/flowerbed-fields.mp3" preload="none" loop></audio>
   <main>
     <section id="home" class="screen home-screen" aria-label="Bye Bye Bugs home">
+      <nav class="home-tools" id="homeSettings">
+        <button id="profile" class="small-button" aria-label="My records">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg>
+          <span id="playerName">Guest</span><b id="savedLevel"></b>
+        </button>
+        <button id="board" class="small-button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 14v6m-5 1h10"/></svg>
+          Leaderboard
+        </button>
+        <div id="quickSettings" role="group" aria-label="Settings">
+          <div class="languages" role="group" aria-label="Language">
+            <button lang="en" id="en">ENG</button><button lang="zh-CN" id="cn">CN</button>
+          </div>
+          <button id="guideMusic"></button>
+          <button id="guideSound"></button>
+          <button id="adjust" aria-label="Audio and effects" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 17h18"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg>
+          </button>
+        </div>
+      </nav>
+      <div id="recordNote" role="status"></div>
       <div class="cover">
         <img src="./assets/ui/bye-bye-bugs-cover.webp" alt="Bye Bye Bugs! Cartoon cockroaches, mosquitoes and a pinching hand on white tiles.">
-        <button id="coverStart" class="cover-start">ENTER GAME <span aria-hidden="true">▶</span></button>
+        <div class="cn-logo" aria-hidden="true">
+          <svg viewBox="0 0 328 226" role="presentation" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <defs>
+              <g id="companyGlyphs">
+                <path d="M90 127Q79 147 59 158M119 127Q129 146 149 157M99 155Q86 182 70 201Q95 202 136 196M122 176L143 206"/>
+                <path d="M177 129Q212 126 251 128Q260 128 260 136L258 197Q258 210 241 206M177 151H233M183 173L184 197L226 196L227 173Z"/>
+              </g>
+            </defs>
+            <g stroke="#61361e" stroke-width="16">
+              <path d="M60 20Q102 17 147 19M68 46L76 57M141 42L131 55M104 37C102 69 93 85 60 96M104 56Q114 83 148 95"/>
+              <path d="M181 37Q220 34 254 36L252 64Q219 66 183 66ZM218 15L217 89M175 95Q207 95 252 87M242 78L260 101"/>
+            </g>
+            <use href="#companyGlyphs" stroke="#673a1e" stroke-width="21" y="3"/>
+            <use href="#companyGlyphs" stroke="#673a1e" stroke-width="21"/>
+            <use href="#companyGlyphs" stroke="#ffc648" stroke-width="12.5"/>
+            <path fill="#ffbe37" d="M28 68Q30 87 45 89Q30 92 28 110Q25 92 11 89Q25 87 28 68ZM293 129Q295 143 307 145Q295 148 293 162Q291 148 279 145Q291 143 293 129Z"/>
+            <path stroke="#f9855d" stroke-width="7" d="M282 49l7-11m3 22 14-5M35 162l-10 5"/>
+          </svg>
+        </div>
+        <button id="coverStart" class="cover-start">ENTER GAME <span aria-hidden="true"></span></button>
       </div>
     </section>
 
     <section id="guide" class="screen guide-screen" hidden aria-labelledby="guideTitle">
       <div class="guide-wrap">
-        <nav class="guide-nav" aria-label="Game navigation">
+        <nav class="guide-nav" id="guideSettings" aria-label="Game navigation">
           <button id="guideHome" class="small-button">← Back</button>
           <div class="wordmark">Bye Bye <strong>Bugs!</strong></div>
-          <button id="guideSound" class="small-button" aria-pressed="false">Sound on</button>
+          <button id="guideProfile" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg>
+            <span id="guideName"></span>
+          </button>
         </nav>
         <article class="guide-card">
           <div class="guide-heading">
-            <span class="duration-badge">60 SECOND CHALLENGE</span>
+            <div class="player-status">
+              <span class="duration-badge">LEVEL 1 &nbsp; / &nbsp; 60 SECONDS</span>
+            </div>
             <h1 id="guideTitle">How to Play</h1>
-            <p>Catch as many bugs as you can before time runs out!</p>
-          </div>
-          <div class="control-cards">
-            <section class="control-card">
-              <div class="guide-icon pinch-icon" aria-hidden="true">
-                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M70 83c11-13 14-28 12-43-1-8-10-9-13-3l-5 14-9-22c-3-8-13-5-12 3l3 24-18-12c-7-5-14 3-8 9l24 26c6 7 17 11 26 4Z" fill="#ffcdad"/>
-                  <path d="M25 22l6 4M38 12v7M16 34l7 1" stroke="#f47a59"/>
-                  <circle cx="46" cy="44" r="5" fill="#ffc64e" stroke="none"/>
-                </svg>
-              </div>
-              <div>
-                <h2>Pinch with your hand</h2>
-                <p>Enable your camera, aim at a bug and bring your thumb and index finger together. Release to pinch again.</p>
-              </div>
-            </section>
-            <section class="control-card">
-              <div class="guide-icon mouse-icon" aria-hidden="true">
-                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="29" y="22" width="42" height="62" rx="20" fill="#ffe0a5"/>
-                  <path d="M50 23v24M30 47h40M50 11c0-4 7-9 15-6M17 29l-6-5M83 29l6-5"/>
-                  <path d="M34 28q8-8 15-6v23H32z" fill="#ffb84e" stroke="none"/>
-                </svg>
-              </div>
-              <div>
-                <h2>Click with your mouse</h2>
-                <p>Click a bug to catch it, or tap it on a touchscreen. The mouse works at any time, even with the camera on.</p>
-              </div>
-            </section>
+            <p>Score <b class="goal"></b> points in 60 seconds to advance. Bugs speed up each round and start <b>2% faster</b> every level.</p>
           </div>
           <div class="bug-guide" aria-label="Bug scoring">
             <div class="bug-guide-item">
@@ -67,8 +85,46 @@
               <div><strong>Mosquito</strong><span>150 points · Faster!</span></div>
             </div>
           </div>
-          <p class="difficulty-note"><span aria-hidden="true">⚡</span> Both bugs get faster as the round goes on. Catch them quickly to build a combo!</p>
-          <button id="startGame" class="primary-button">START GAME <span aria-hidden="true">▶</span></button>
+          <h2 class="sub">Power-ups · One at a time, once each per level</h2>
+          <div id="powerGuide" class="powers"></div>
+          <h2 class="sub">Choose your controls to start</h2>
+          <div class="control-cards">
+            <button id="startCamera" class="control-card">
+              <div class="guide-icon pinch-icon" aria-hidden="true">
+                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 23V11h12m56 0h12v12m0 54v12H78M22 89H10V77" stroke="#c25a3a" stroke-width="3.6"/>
+                  <g transform="rotate(-10 50 50)">
+                    <path d="M39 86C32 82 27 74 23 66L14 49C11 41 19 37 24 43L34 55L31 24C30 16 41 15 42 23L45 45L46 14C46 6 57 6 57 14L57 44L61 20C62 12 73 14 72 22L69 49L75 33C78 26 87 30 85 38L79 67C77 77 72 84 65 87Q51 92 39 86Z" fill="#ffcea6"/>
+                    <path d="M35 56Q47 59 47 71M51 55Q60 51 68 55" stroke="#d7825a" stroke-width="3"/>
+                    <path d="M42 81Q63 88 72 71" stroke="#f4a674" stroke-width="4"/>
+                  </g>
+                </svg>
+              </div>
+              <div>
+                <span class="control-mode">Camera · Live hand tracking</span>
+                <h2>Catch bugs in midair!</h2>
+                <p>Your camera tracks your hand in real time. Aim with an open hand, close it to catch a bug, then open it again.</p>
+              </div>
+            </button>
+            <button id="startGame" class="control-card">
+              <div class="guide-icon mouse-icon" aria-hidden="true">
+                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+                  <defs><clipPath id="mouseShell"><rect x="28" y="22" width="44" height="63" rx="21"/></clipPath></defs>
+                  <g clip-path="url(#mouseShell)" stroke="none">
+                    <rect x="28" y="22" width="44" height="63" fill="#ffedb8"/>
+                    <rect x="28" y="22" width="22" height="25" fill="#ffb84e"/>
+                  </g>
+                  <rect x="28" y="22" width="44" height="63" rx="21"/>
+                  <path d="M50 22v25M28 47h44M50 12q3-9 14-6M17 31l-6-5M83 31l6-5"/>
+                </svg>
+              </div>
+              <div>
+                <span class="control-mode">Mouse · Touchscreen</span>
+                <h2>Click or tap to catch!</h2>
+                <p>Click a bug with your mouse or tap it on your screen. Switch to hand tracking anytime.</p>
+              </div>
+            </button>
+          </div>
           <p class="privacy-note">Camera access is optional. Video is processed on your device.</p>
         </article>
       </div>
@@ -79,7 +135,7 @@
         <div class="wordmark game-brand">Bye Bye <strong>Bugs!</strong></div>
         <div class="game-stats" aria-label="Game stats">
           <div class="stat timer-stat"><span>TIME LEFT</span><strong id="countdown">01:00</strong></div>
-          <div class="stat score-stat"><span>SCORE</span><strong id="score">0</strong></div>
+          <div class="stat score-stat"><span id="levelGoal"></span><strong id="score">0</strong></div>
           <div class="stat catches-stat"><span>CAUGHT</span><strong id="caught">0</strong></div>
           <div class="stat combo-stat"><span>COMBO</span><strong id="streak">—</strong></div>
         </div>
@@ -103,15 +159,27 @@
             <option value="camera">Camera View</option>
           </select>
         </div>
-        <p id="playHint">Pinch, click or tap a bug!</p>
+        <div id="tools" class="powers" role="group" aria-label="Power-ups"></div>
         <div class="utility-controls">
           <button id="help" class="small-button">Guide</button>
-          <button id="sound" class="small-button" aria-pressed="false">Sound on</button>
+          <button id="sound" class="small-button"></button>
+          <button id="music" class="small-button bgm"></button>
           <button id="settings" class="small-button">Settings</button>
         </div>
       </footer>
     </section>
   </main>
+  <dialog id="cameraSetup" aria-labelledby="setupTitle">
+    <span class="duration-badge">CAMERA · GRAB</span>
+    <h2 id="setupTitle">Allow camera access</h2>
+    <p id="setupStatus" role="status"></p>
+    <p class="privacy-note">Your video stays on this device. The timer starts when hand tracking is ready.</p>
+    <div class="modal-actions">
+      <button class="small-button" id="cancelSetup">Back</button>
+      <button class="small-button" id="mouseInstead">Use mouse</button>
+      <button class="primary-button" id="retryCamera" hidden>Try again</button>
+    </div>
+  </dialog>
   <dialog id="dialog" aria-labelledby="modalTitle">
     <button id="close" class="dialog-close" aria-label="Close dialog">×</button>
     <div id="panel"></div>

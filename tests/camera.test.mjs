@@ -89,3 +89,33 @@ test('calibration supports a narrower comfortable pinch range',()=>{
   update([hand(.5,.44)],33);
   assert.equal(events.filter(e=>e[0]==='pinch').length,1);
 });
+
+test('a whole-hand grab catches once even with separated thumb and index, then rearms on release',()=>{
+  const {events,update}=setup();
+  function frame(n) {
+    const p=Array.from({length:21},()=>({x:.5,y:.55}));
+    p[0]={x:.5,y:.72};
+    p[4]={x:.27,y:.51};
+    [8,12,16,20].forEach((tip,i)=>{
+      p[tip-2]={x:.48+i*.03,y:.48};
+      p[tip]={x:.48+i*.03,y:i<n?.60:.36};
+    });
+    const measured=measure(p);
+    assert.ok(measured.pinch>.59);
+    assert.equal(measured.folded,n);
+    return measured;
+  }
+  [0,2,4,4,3,2,3,0,4].forEach((n,i)=>update([frame(n)],33*i));
+  assert.equal(events.filter(e=>e[0]==='pinch').length,2);
+});
+
+test('changing targets or delaying closure discards a previous grab anchor',()=>{
+  const {events,update}=setup();
+  const sample=(palm,aim,folded)=>({x:palm,y:.5,aim:{x:aim,y:.4},pinch:.8,folded});
+  update([sample(.3,.3,0)],0);
+  update([sample(.47,.5,4)],33);
+  update([sample(.47,.5,0)],66);
+  update([sample(.47,.62,2)],166);
+  update([sample(.47,.62,4)],280);
+  assert.deepEqual(events.filter(e=>e[0]==='pinch').map(e=>e[2]),[.5,.62]);
+});

@@ -15,7 +15,8 @@ try{
  await p.goto(process.env.GAME_URL||'http://127.0.0.1:4173/dist/');
  await p.waitForSelector('#coverStart');await p.evaluate(()=>Promise.all([...document.images].map(i=>i.decode())));
  const shot=async name=>p.screenshot({path:path.join(output,name+'.png')});
- await shot('home');await p.click('#coverStart');await shot('guide');await p.click('#startGame');await p.waitForTimeout(350);await shot('rush');
+ await shot('home');await p.click('#coverStart');
+    await p.click('#guestPlay');await shot('guide');await p.click('#startGame');await p.waitForTimeout(350);await shot('rush');
  const recorder=async(name,actions)=>{
   const sess=await p.context().newCDPSession(p);let frames=[],last=0;
   sess.on('Page.screencastFrame',e=>{sess.send('Page.screencastFrameAck',{sessionId:e.sessionId}).catch(()=>{});const t=e.metadata.timestamp;if(t-last>.075){last=t;frames.push({t,img:e.data})}});

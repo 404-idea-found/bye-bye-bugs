@@ -4,7 +4,12 @@ const root = new URL('./vendor/vision/', import.meta.url);
 export function measure(points, aspect = 1) {
   const distance = (a, b) => Math.hypot((a.x-b.x)*aspect, a.y-b.y, ((a.z||0)-(b.z||0))*aspect);
   const palm = Math.max(.015, distance(points[0], points[9]), distance(points[5], points[17]));
+  // Folding a finger brings its tip closer to the wrist than its middle joint.
+  // Three folded fingers still register if a fingertip is occluded.
+  const folded = [8,12,16,20].filter(i =>
+    distance(points[0],points[i]) < .97 * distance(points[0],points[i-2])).length;
   return {
+    folded,
     x: 1-(points[0].x+points[9].x*2)/3, y:(points[0].y+points[9].y*2)/3,
     pinch: Math.hypot((points[4].x-points[8].x)*aspect,points[4].y-points[8].y,
       ((points[4].z||0)-(points[8].z||0))*aspect*.4)/palm
@@ -50,19 +55,39 @@ export function createTracker(cb, sensitivity=.5) {
     tracks=hands.map(h=>{
       const old=paired.get(h);
       const t=old || {id:'hand-'+ ++sequence,armed:false,flashUntil:0,pendingUntil:-Infinity};
-      const aim=h.aim??h;
+      // Damp tiny fingertip tremors, follow deliberate sweeps without extra lag.
+      const raw=h.aim??h;
+      let aim=raw;
+      if(h.aim && old?.aim && now-old.time<100){
+        const dx=raw.x-old.aim.x, dy=raw.y-old.aim.y;
+        const weight=Math.min(1,.36+Math.hypot(dx,dy)*14);
+        aim={x:old.aim.x+dx*weight,y:old.aim.y+dy*weight};
+      }
       const close=closeAt+bias, open=openAt+bias;
-      if(h.pinch>=open){
+      const grip = h.folded >= 3;
+      const released = (h.folded ?? 0) <= 1 && h.pinch>=open;
+      if(released){
         t.armed=true;
         t.pendingUntil=-Infinity;
       }
       const delayed=!!old && now-old.time>180;
+      // A closing hand pulls the fingertip midpoint toward the wrist even if
+      // the palm never moved. Preserve only a recently highlighted aim.
+      const anchor=t.anchor;
+      if (anchor && (now-anchor.at>180 || Math.hypot(h.x-anchor.x,h.y-anchor.y)>.05)) {
+        t.anchor=null;
+      }
+      if (t.anchor && !released && (h.folded>=2 || h.pinch<=close)) {
+        aim=anchor.aim;
+      }
+      t.aim=aim;
       const focus=Boolean(cb.move(t.id,aim.x,aim.y));
-      if(!delayed && t.armed && h.pinch<=close){
+      if (released) t.anchor=focus && h.aim ? {aim,x:h.x,y:h.y,at:now} : null;
+      if(!delayed && t.armed && (grip || h.pinch<=close)){
         t.armed=false;
         t.pendingUntil=now+155;
       }
-      if(!delayed && h.pinch<open && now<=t.pendingUntil && cb.pinch?.(t.id,aim.x,aim.y)===true){
+      if(!delayed && !released && now<=t.pendingUntil && cb.pinch?.(t.id,aim.x,aim.y)===true){
         t.pendingUntil=-Infinity;
         t.flashUntil=now+140;
       }
@@ -116,7 +141,7 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
   function calibrate(){
     tracker.reset();
     calibration={step:0,samples:[],elapsed:0,at:0};
-    cb.status('Calibration: naturally separate your thumb and index finger.');
+    cb.status('Calibration: open your hand and spread your fingers.');
   }
   const tracker=createTracker(cb,sensitivity);
   function stop() {
@@ -154,7 +179,7 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
     }
     active();
     stream.getVideoTracks()[0].addEventListener('ended',()=>{stop();cb.stopped?.();cb.status('Camera disconnected. Mouse and touch are ready.');},{once:true});
-    cb.status('Camera on. Aim at a bug and pinch!');
+    cb.status('Camera on. Aim with an open hand, then close it to catch!');
     function schedule(){
       if(stopped)return;
       if(video.requestVideoFrameCallback){
@@ -190,9 +215,9 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
                 const median=c.samples[Math.floor(c.samples.length/2)];
                 if(c.step===0){
                   calibration={step:1,open:median,samples:[],elapsed:0,at:0};
-                  cb.status('Calibration: gently pinch your thumb and index finger together.');
+                  cb.status('Calibration: gently close your whole hand.');
                 }else{
-                  if(tracker.calibrateRange(c.open,median))cb.status('Pinch range calibrated. Ready to play!');
+                  if(tracker.calibrateRange(c.open,median))cb.status('Hand calibrated. Ready to play!');
                   else cb.status('Using the default range. Try calibration again any time.');
                   calibration=null;
                 }

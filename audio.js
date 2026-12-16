@@ -17,8 +17,7 @@ const voices = {
   chain:[[0,.073,.30,480,220],[.042,.09,.22,702,414],[.084,.10,.17,945,686]],
   combo:[[0,.16,.31,520,380],[.078,.22,.20,780,640]],
   arrival:[[0,.21,.22,392,420],[.096,.23,.20,523,550],[.169,.31,.16,784,798]],
-  finish:[[0,.25,.24,523,508],[.13,.32,.19,659,645],[.24,.38,.16,784,771]],
-  music:[[0,.8,.25,330,330],[0,.22,.08,660,660]]
+  finish:[[0,.25,.24,523,508],[.13,.32,.19,659,645],[.24,.38,.16,784,771]]
 };
 export const families = Object.keys(voices).slice(0,8);
 export function synthesize(name,rate=24000){
@@ -57,11 +56,11 @@ export function makeAudio(settings){
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   }
   return {unlock,play(name,pitch=1,position=.5){
-    const s=settings();if(!ctx||s.mute||!s.volume||playing.size>=12||ctx.state!=='running')return;
+    const s=settings();if(!ctx||s.mute||s.effects===false||!s.volume||playing.size>=12||ctx.state!=='running')return;
     if(!buffers.has(name)){const wave=synthesize(name);const buf=ctx.createBuffer(1,wave.length,24000);
       buf.copyToChannel(wave,0);buffers.set(name,buf);}
     bus.gain.setTargetAtTime(Math.min(1,s.volume),ctx.currentTime,.01);
-    const src=ctx.createBufferSource(),gain=ctx.createGain();gain.gain.value=name==='music'?.14*(s.musicVolume??1):.6*(s.sfx??1);
+    const src=ctx.createBufferSource(),gain=ctx.createGain();gain.gain.value=.6*(s.sfx??1);
     src.buffer=buffers.get(name);src.playbackRate.value=pitch*(.97+.06*Math.random());
     const pan=ctx.createStereoPanner?.();
     src.connect(gain);if(pan){pan.pan.value=Math.max(-.75,Math.min(.75,(position-.5)*1.5));gain.connect(pan);pan.connect(bus);}else gain.connect(bus);playing.add(src);src.onended=()=>{playing.delete(src);src.disconnect();gain.disconnect();pan?.disconnect()};src.start();

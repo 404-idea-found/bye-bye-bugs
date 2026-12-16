@@ -1,7 +1,11 @@
+import {cn} from './language.js';
 import {roachToy, mosquitoToy} from './toys.js';
 import {makeAudio} from './audio.js';
 
 export const ROUND_SECONDS = 60;
+export const GOAL = 2000;
+const compactArena = (width, height) => width < 760 || height < 350;
+export const population = (width, height) => compactArena(width, height) ? 6 : 7;
 export const BUGS = Object.freeze({
   roach: {name: 'Cockroach', points: 100, speed: 1, size: 1.08, color: '#e6a454', voice: 'slap'},
   mosquito: {name: 'Mosquito', points: 150, speed: 1.48, size: .90, color: '#78becd', voice: 'fruit'}
@@ -13,12 +17,12 @@ const artwork = kind => kind === 'mosquito' ? mosquitoToy() : roachToy();
 export function difficultyAt(elapsed) {
   return 1 + .8 * Math.pow(clamp(elapsed / ROUND_SECONDS, 0, 1), 1.25);
 }
-export function bugSpeed(kind, elapsed, width, height) {
+export function bugSpeed(kind, elapsed, width, height, level = 1) {
   const base = clamp(Math.min(width, height) * .245, 62, 128);
-  return base * BUGS[kind].speed * difficultyAt(elapsed);
+  return base * BUGS[kind].speed * difficultyAt(elapsed) * 1.02 ** (level - 1);
 }
 
-export function createGame(stage, {onHud, onEnd, settings}) {
+export function createGame(stage, {onHud, onEnd, onPower = () => {}, settings}) {
   const audio = makeAudio(settings);
   const layer = document.createElement('div');
   const canvas = document.createElement('canvas');
@@ -28,13 +32,69 @@ export function createGame(stage, {onHud, onEnd, settings}) {
   const ctx = canvas.getContext('2d');
   const hands = new Map();
 
+  const net = document.createElement('div');
+  net.className = 'net-preview';
+  layer.append(net);
+  let level, powers, powerKey;
+  function powerHud() {
+    const remaining = key => powers[key] === null ? null : Math.max(0, Math.ceil(powers[key] - age));
+    const state = {net: powers.net, freeze: remaining('freeze'), swarm: remaining('swarm')};
+    const key = JSON.stringify(state);
+    if (key === powerKey) return;
+    powerKey = key;
+    layer.classList.toggle('frozen', state.freeze > 0);
+    net.hidden = !state.net;
+    onPower(state);
+  }
+  function aimNet(x, y) {
+    const left = clamp(x - width / 4, 0, width / 2);
+    const top = clamp(y - height / 4, 0, height / 2);
+    net.style.transform = 'translate(' + left + 'px,' + top + 'px)';
+    return bugs.filter(b => b.x >= left && b.x <= left + width / 2 &&
+      b.y >= top && b.y <= top + height / 2);
+  }
+  function cast(x, y) {
+    const targets = aimNet(x, y);
+    powers.net = false;
+    powerHud();
+    targets.forEach(catchBug);
+    return true;
+  }
+  function transformBug(bug, kind) {
+    if (bug.kind === kind) return;
+    bug.sizeScale *= BUGS[kind].size / BUGS[bug.kind].size;
+    bug.kind = kind;
+    bug.r = radius(bug.sizeScale);
+    bug.el.style.width = bug.el.style.height = 2 * bug.r + 'px';
+    bug.el.setAttribute('aria-label', cn ? (kind==='roach'?'抓蟑螂':'抓蚊子') : 'Catch a ' + BUGS[kind].name.toLowerCase());
+    bug.el.setAttribute('data-bug', kind);
+    bug.el.innerHTML = artwork(kind);
+    renderBug(bug);
+  }
+  function usePower(key) {
+    if (!active || paused || powers[key] !== null) return;
+    if (powers.net || age < powers.freeze || age < powers.swarm) return;
+    if (key === 'net') {
+      powers.net = true;
+      aimNet(width / 2, height / 2);
+    } else if (key === 'freeze') powers.freeze = age + 5;
+    else {
+      powers.swarm = age + 10;
+      bugs.forEach(b => transformBug(b, 'mosquito'));
+    }
+    powerHud();
+  }
+
   let bugs = [], effects = [], echoes = [];
-  let active = false, paused = false, raf, age = 0, prev, stats, lastPop, combo, spawnAt, noteAt;
-  let count = 0, uid = 0, lastHud = '', width, height;
+  let active = false, paused = false, raf, age = 0, prev, stats, lastPop, combo, spawnAt;
+  let uid = 0, lastHud = '', width, height;
 
   function radius(sizeScale) {
-    const diameter = clamp(Math.sqrt(width * height / 6) * .57, 76, 146);
-    return Math.max(14, Math.min(diameter * sizeScale / 2, width * .2, height * .2));
+    const diameter = clamp(Math.sqrt(width * height / population(width, height)) * .57, 76, 146);
+    // The button and the artwork share the same size, including after rotation.
+    const size = diameter * sizeScale;
+    const target = compactArena(width, height) ? clamp(size * .67, 44, 84) : size;
+    return Math.max(14, Math.min(target / 2, width * .2, height * .2));
   }
   function limits(r) {
     return {left: r + 4, right: Math.max(r + 4, width - r - 4),
@@ -74,10 +134,9 @@ export function createGame(stage, {onHud, onEnd, settings}) {
     return best;
   }
   function nextKind() {
-    const roaches = bugs.filter(bug => bug.kind === 'roach').length;
+    const roaches = bugs.filter(bug => bug.original === 'roach').length;
     const mosquitoes = bugs.length - roaches;
-    if (roaches !== mosquitoes) return roaches < mosquitoes ? 'roach' : 'mosquito';
-    return Math.random() < .5 ? 'roach' : 'mosquito';
+    return roaches <= mosquitoes ? 'roach' : 'mosquito';
   }
   function spawn(kind = nextKind()) {
     const sizeScale = BUGS[kind].size * random(.88, 1.08);
@@ -91,16 +150,21 @@ export function createGame(stage, {onHud, onEnd, settings}) {
     const {x, y} = candidates.reduce((best, point) => clearance(point) > clearance(best) ? point : best);
     const el = document.createElement('button');
     el.className = 'pop-toy';
-    el.setAttribute('aria-label', 'Catch a ' + BUGS[kind].name.toLowerCase());
+    el.setAttribute('aria-label', cn ? (kind==='roach'?'抓蟑螂':'抓蚊子') : 'Catch a ' + BUGS[kind].name.toLowerCase());
     el.setAttribute('data-bug', kind);
     el.innerHTML = artwork(kind);
     el.style.width = el.style.height = 2 * r + 'px';
     layer.insertBefore(el, canvas);
     const heading = random(0, Math.PI * 2);
-    const speed = bugSpeed(kind, age, width, height);
-    const bug = {id: ++uid, kind, x, y, r, sizeScale, el, vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
-      phase: random(0, 6), born: age, nextWander: 0, heading, turn: 0, focus: null};
-    el.onclick = () => { audio.unlock(); catchBug(bug); };
+    const speed = bugSpeed(kind, age, width, height, level);
+    const bug = {id: ++uid, original: kind, kind, x, y, r, sizeScale, el, vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed,
+      phase: random(0, 6), born: age < powers.freeze ? age - 1 : age, nextWander: 0, heading, turn: 0, focus: null};
+    if (age < powers.swarm) transformBug(bug, 'mosquito');
+    el.onclick = e => {
+      audio.unlock();
+      if (!powers.net) return catchBug(bug);
+      if (!e?.detail) { e?.stopPropagation(); cast(bug.x, bug.y); }
+    };
     bugs.push(bug);
     renderBug(bug);
     return bug;
@@ -146,10 +210,10 @@ export function createGame(stage, {onHud, onEnd, settings}) {
     combo = age - lastPop < 1.7 ? combo + 1 : 1;
     lastPop = age;
     stats.maxCombo = Math.max(combo, stats.maxCombo);
-    burst(bug, (bug.kind === 'mosquito' ? 'ZAP! +' : 'SQUISH! +') + type.points);
+    burst(bug, (cn ? '抓到了！+' : bug.kind === 'mosquito' ? 'ZAP! +' : 'SQUISH! +') + type.points);
     audio.play(type.voice, 1, bug.x / width);
     if (combo === 3 || combo % 5 === 0) audio.play('combo');
-    spawnAt = age + .23;
+    if (bugs.length === population(width, height) - 1) spawnAt = age + .14;
     hud();
     return true;
   }
@@ -195,21 +259,33 @@ export function createGame(stage, {onHud, onEnd, settings}) {
     const elapsed = Math.max(0, (now - prev) / 1000);
     const dt = Math.min(.04, elapsed);
     prev = now;
+    const wasSwarm = age < powers.swarm;
     age = Math.min(ROUND_SECONDS, age + elapsed);
     if (age >= ROUND_SECONDS) {
       audio.play('finish'); hud(); active = false; hands.clear(); onEnd({...stats}); return;
     }
+    if (wasSwarm && age >= powers.swarm) bugs.forEach(b => transformBug(b, b.original));
+    powerHud();
     resize();
     echoes = echoes.filter(echo => {
       if (age < echo.until) return true;
       echo.el.remove(); return false;
     });
-    if (bugs.length < 4 && age >= spawnAt) { spawn(); spawnAt = age + .23; }
-    if (settings().music && age >= noteAt) {
-      audio.play('music', [1, 1.25, 1.5, 1.875][count++ % 4]); noteAt = age + 1.2;
+    const capacity = population(width, height);
+    if (bugs.length > capacity) {
+      const extra = bugs.findIndex(b => b.original === 'roach');
+      bugs.splice(extra, 1)[0].el.remove();
+    }
+    if (bugs.length < capacity && age >= spawnAt) {
+      spawn();
+      spawnAt = age + .14;
     }
     const reduced = settings().reduced;
     for (const bug of bugs) {
+      if (age < powers.freeze) {
+        bug.el.classList.toggle('approach', [...hands.values()].some(hand => hand.focus === bug));
+        continue;
+      }
       const bounds = limits(bug.r), flying = bug.kind === 'mosquito';
       if (age >= bug.nextWander) {
         bug.heading += random(flying ? -.95 : -.60, flying ? .95 : .60);
@@ -217,7 +293,7 @@ export function createGame(stage, {onHud, onEnd, settings}) {
         bug.nextWander = age + random(flying ? .3 : .5, flying ? .75 : 1.15);
       }
       bug.heading += bug.turn * dt * (reduced ? .25 : 1);
-      const speed = bugSpeed(bug.kind, age, width, height) * (reduced ? .35 : 1) * (bug.focus ? .85 : 1);
+      const speed = bugSpeed(bug.kind, age, width, height, level) * (reduced ? .35 : 1) * (bug.focus ? .85 : 1);
       const stride = 1 + .09 * Math.sin(age * (flying ? 14 : 9) + bug.phase);
       const blend = 1 - Math.exp(-dt * 5);
       bug.vx += (Math.cos(bug.heading) * speed * stride - bug.vx) * blend;
@@ -245,12 +321,14 @@ export function createGame(stage, {onHud, onEnd, settings}) {
   function move(id, nx, ny) {
     if (!active || paused) return false;
     const x = nx * width, y = ny * height, focus = nearest(x, y, id !== 'mouse'), previous = hands.get(id);
+    if (powers.net) return aimNet(x, y).length > 0;
     hands.set(id, {x, y, focus, recent: focus ?? previous?.recent, seenAt: focus ? age : previous?.seenAt});
     return Boolean(focus);
   }
   function pinch(id, nx, ny) {
     if (!active || paused) return false;
     const x = nx * width, y = ny * height, hand = hands.get(id);
+    if (powers.net) return cast(x, y);
     const direct = nearest(x, y, true), recent = hand?.recent;
     const stillNear = recent && bugs.includes(recent) && age - hand.seenAt <= .18 &&
       Math.hypot(recent.x - x, recent.y - y) <= recent.r + 38;
@@ -259,6 +337,11 @@ export function createGame(stage, {onHud, onEnd, settings}) {
     hands.delete(id);
     return catchBug(target);
   }
+  layer.onclick = e => {
+    if (!active || paused || !powers.net) return;
+    const rect = layer.getBoundingClientRect();
+    cast(e.clientX - rect.left, e.clientY - rect.top);
+  };
   layer.onpointermove = e => {
     if (e.pointerType !== 'mouse') return;
     const rect = layer.getBoundingClientRect();
@@ -272,12 +355,17 @@ export function createGame(stage, {onHud, onEnd, settings}) {
     bugs = []; echoes = []; effects = []; layer.remove();
   }
   return {
-    start() {
+    usePower,
+    start(nextLevel = 1) {
+      level = nextLevel;
+      powers = {net: null, freeze: null, swarm: null};
+      powerKey = '';
       stop(); stage.append(layer); active = true; age = 0; lastHud = ''; resize(); audio.unlock();
+      powerHud();
       stats = {score: 0, caught: 0, roach: 0, mosquito: 0, maxCombo: 0};
-      combo = 0; lastPop = -5; spawnAt = 0; noteAt = 1;
-      for (const kind of ['roach', 'mosquito', 'roach', 'mosquito']) {
-        const bug = spawn(kind); bug.born = -1; renderBug(bug);
+      combo = 0; lastPop = -5; spawnAt = 0;
+      while (bugs.length < population(width, height)) {
+        const bug = spawn(); bug.born = -1; renderBug(bug);
       }
       prev = performance.now(); hud(); raf = requestAnimationFrame(step);
     },

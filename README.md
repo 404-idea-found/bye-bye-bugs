@@ -1,10 +1,18 @@
 # Bye Bye Bugs!
 
-A 60-second bug-catching arcade game. Catch cockroaches for 100 points and mosquitoes for 150 points. Mosquitoes fly faster than cockroaches, and both speed up as the round progresses.
+Choose **ENTER GAME**, create a save, sign in, or choose **Play as a guest**. Select **Camera** or **Mouse**. The arena holds seven bugs on desktop and six on compact screens. Each level lasts 60 seconds. Earn at least 2,000 points to unlock the next level, or retry the same level. Each successive level multiplies both bugs’ speed by 1.02. Cockroaches earn 100 points and mosquitoes earn 150.
 
-Select **ENTER GAME** on the cover, read **How to Play**, and select **START GAME**. Click or tap bugs to catch them. You can also enable your camera at any time and pinch your thumb and index finger together over a bug. Both controls work during the same round; camera access is optional and video frames are processed locally.
+Each power-up recharges at the start of a level. **Wide Net** catches every bug whose centre is inside the highlighted quarter of the arena on the next click, tap or hand grab. **Freeze** stops movement for five seconds. **Swarm** turns all bugs, including new arrivals, into mosquitoes for ten seconds. Only one power-up can be active at a time, including while aiming the net.
 
-The round ends after 60 seconds and displays the final score, bugs caught, best combo and personal high score.
+Camera access is optional. Aim with an open hand, close your whole hand to catch a bug, and open it again. You can switch the camera on or off during play. Video stays on your device.
+
+The **BGM ON/OFF** button controls the looping soundtrack independently of sound effects. Music starts on entry, pauses with the game and stops on return to the title. See ASSETS.md for credits.
+
+## Saves and languages
+
+Switch between ENG and CN on the title screen or in the guide without reloading. Use the adjacent controls to toggle music and sound effects or adjust volume and effect intensity. Completed rounds save the best score and highest unlocked level in this browser. A new round starts with a fresh timer. Choose a nickname and a private eight-character code containing both ASCII letters and digits. Codes are case-sensitive. Sign in on another device with the code alone. The top 20 rank by the highest level played to the end, then the highest score on that level. Unlocking the next level does not transfer your previous score to it. Never post your code. Scores are client-reported and intended for casual play.
+
+The standalone static build supports local progress. To enable shared records on a server, bind a D1 database initialized with `cloud/players.sql`. Route GET /api/players to `leaderboard(db)` and POST to `playerRequest(request, db)` from `cloud/players.mjs`. Keep `save-code.js` one directory above that module. Existing databases need the attempts table, rank_level and rank_score columns and their indexes. Apply only missing migrations. The public playtest includes these routes. Run the database integration test with Node.js 22.13+.
 
 ## Local development
 
@@ -28,7 +36,7 @@ Stop the development server before previewing; both use port 4173 by default. Th
 
 - `game.js`: round timer, bug spawning, movement, progressive difficulty, scoring, hit feedback and combo.
 - `toys.js`: the cockroach and mosquito illustrations.
-- `app.js`, `index.html`, `arcade.css`: the cover, guide, arena, controls and English UI.
+- `app.js`, `index.html`, `arcade.css`: the cover, guide, arena, controls and bilingual UI.
 - `camera.js`, `camera-worker.js`, `hand-overlay.js`: local camera pinch tracking and hand overlay.
 - `audio.js`: synthesized sound effects.
 - `tests/`: game logic and simulated hand-tracking replay.
