@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#fff8ed">
   <title>Bye Bye Bugs!</title>
   <link rel="stylesheet" href="./arcade.css">
+  <link rel="stylesheet" href="./play.css">
 </head>
 <body>
   <audio id="soundtrack" src="./sounds/flowerbed-fields.mp3" preload="none" loop></audio>
@@ -73,7 +74,7 @@
               <span class="duration-badge">LEVEL 1 &nbsp; / &nbsp; 60 SECONDS</span>
             </div>
             <h1 id="guideTitle">How to Play</h1>
-            <p>Score <b class="goal"></b> points in 60 seconds to advance. Bugs speed up each round and start <b>2% faster</b> every level.</p>
+            <p></p>
           </div>
           <div class="bug-guide" aria-label="Bug scoring">
             <div class="bug-guide-item">
@@ -87,6 +88,11 @@
           </div>
           <h2 class="sub">Power-ups · One at a time, once each per level</h2>
           <div id="powerGuide" class="powers"></div>
+          <div class="diy-card">
+            <span id="diySample" aria-hidden="true"></span>
+            <div><strong>DIY Your Bugs!</strong><small>Give your bugs a familiar face.</small></div>
+            <button id="customize" class="small-button">Customize</button>
+          </div>
           <h2 class="sub">Choose your controls to start</h2>
           <div class="control-cards">
             <button id="startCamera" class="control-card">
@@ -102,8 +108,8 @@
               </div>
               <div>
                 <span class="control-mode">Camera · Live hand tracking</span>
-                <h2>Catch bugs in midair!</h2>
-                <p>Your camera tracks your hand in real time. Aim with an open hand, close it to catch a bug, then open it again.</p>
+                <h2>Grab bugs in midair</h2>
+                <p>Aim your open hand at a bug on screen. Make a fist to catch it. Open your hand for the next one.</p>
               </div>
             </button>
             <button id="startGame" class="control-card">
@@ -120,8 +126,8 @@
               </div>
               <div>
                 <span class="control-mode">Mouse · Touchscreen</span>
-                <h2>Click or tap to catch!</h2>
-                <p>Click a bug with your mouse or tap it on your screen. Switch to hand tracking anytime.</p>
+                <h2>Click or tap a bug</h2>
+                <p>Click a bug with your mouse or tap it with your finger. No camera needed.</p>
               </div>
             </button>
           </div>
@@ -135,7 +141,7 @@
         <div class="wordmark game-brand">Bye Bye <strong>Bugs!</strong></div>
         <div class="game-stats" aria-label="Game stats">
           <div class="stat timer-stat"><span>TIME LEFT</span><strong id="countdown">01:00</strong></div>
-          <div class="stat score-stat"><span id="levelGoal"></span><strong id="score">0</strong></div>
+          <div class="stat score-stat"><span id="levelGoal"></span><div class="score-line"><strong id="score">0</strong> <b id="target"></b></div></div>
           <div class="stat catches-stat"><span>CAUGHT</span><strong id="caught">0</strong></div>
           <div class="stat combo-stat"><span>COMBO</span><strong id="streak">—</strong></div>
         </div>
@@ -159,6 +165,7 @@
             <option value="camera">Camera View</option>
           </select>
         </div>
+        <div id="hint" role="status" hidden></div>
         <div id="tools" class="powers" role="group" aria-label="Power-ups"></div>
         <div class="utility-controls">
           <button id="help" class="small-button">Guide</button>

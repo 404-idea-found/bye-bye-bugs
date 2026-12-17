@@ -1,9 +1,14 @@
+import {scoreTarget, nextTarget, SCORE_CONFIG} from './difficulty.js';
 import {validCode, legacyCode, validName, rankOf, betterRank} from './save-code.js';
 import {say} from './language.js';
 const key = 'bugs.save.v1', sessionKey='bugs.player.v2', returning='bugs.returning';
 const $ = id => document.getElementById(id);
-export function progress(record, level, score, passed) {
-  return {...record, ...betterRank(record,{rankLevel:level,rankScore:score}), level: Math.max(record.level, level + Number(passed)), best: Math.max(record.best, score)};
+export function progress(record, level, score, goal = scoreTarget(level, record.target)) {
+  const advanced = score >= goal && level >= record.level;
+  const next = {...record, ...betterRank(record,{rankLevel:level,rankScore:score}),
+    level: advanced ? level+1 : record.level, best: Math.max(record.best, score)};
+  if (advanced && level >= SCORE_CONFIG.through) next.target = nextTarget(level,goal,score);
+  return next;
 }
 const empty = () => ({nickname:'', code:'', level:1, best:0});
 function readSave() {
@@ -45,17 +50,20 @@ async function sync() {
   const {code, level, best} = record;
   if (!code) return;
   try {
-    const remote = await api({action:'save',code,level,best,...rankOf(record)});
+    const remote = await api({action:'save',code,level,best,target:record.target,...rankOf(record)});
     if(record.code!==code) return;
-    record = {...record,...betterRank(record,remote),best:Math.max(record.best,remote.best),level:Math.max(record.level,remote.level)};
+    record = {...record,...betterRank(record,remote),
+      target: remote.level >= record.level ? remote.target : record.target,
+      best:Math.max(record.best,remote.best),level:Math.max(record.level,remote.level)};
     offline=false;
     persist();
   } catch { if(record.code===code) { offline=true; displayRecord(); } }
 }
-export function finish(level, score, passed) {
-  record = progress(record,level,score,passed);
+export function finish(level, score, goal) {
+  record = progress(record,level,score,goal);
   persist();
   sync();
+  return score >= goal;
 }
 export function setupRecords(modal, close, update, enterGuide) {
   onChange=update;
@@ -104,7 +112,7 @@ export function setupRecords(modal, close, update, enterGuide) {
       controls.forEach(el=>el.disabled=true);
       note.textContent=say('Connecting…','正在连接…');
       try {
-        const result=await api(create ? {action:'create',nickname,code,level:record.level,best:record.best,...rankOf(record)} : {action:'load',code});
+        const result=await api(create ? {action:'create',nickname,code,level:record.level,best:record.best,target:record.target,...rankOf(record)} : {action:'load',code});
         if(!form.isConnected || !$('dialog').open) return;
         record={...result,code}; offline=false;
         try {localStorage.setItem(returning,'1');} catch {}

@@ -4,12 +4,15 @@ const root = new URL('./vendor/vision/', import.meta.url);
 export function measure(points, aspect = 1) {
   const distance = (a, b) => Math.hypot((a.x-b.x)*aspect, a.y-b.y, ((a.z||0)-(b.z||0))*aspect);
   const palm = Math.max(.015, distance(points[0], points[9]), distance(points[5], points[17]));
-  // Folding a finger brings its tip closer to the wrist than its middle joint.
-  // Three folded fingers still register if a fingertip is occluded.
-  const folded = [8,12,16,20].filter(i =>
-    distance(points[0],points[i]) < .97 * distance(points[0],points[i-2])).length;
+  // Normalize finger extension to the wrist–PIP distance. The second
+  // largest ratio requires three fingers to bend, tolerating one outlier.
+  const extension = [8,12,16,20].map(i =>
+    distance(points[0],points[i]) / Math.max(.001, distance(points[0],points[i-2]))
+  ).sort((a,b)=>a-b);
   return {
-    folded,
+    folded: extension.filter(value => value < .97).length,
+    extension: extension[2],
+    spread: extension[1],
     x: 1-(points[0].x+points[9].x*2)/3, y:(points[0].y+points[9].y*2)/3,
     pinch: Math.hypot((points[4].x-points[8].x)*aspect,points[4].y-points[8].y,
       ((points[4].z||0)-(points[8].z||0))*aspect*.4)/palm
@@ -60,12 +63,18 @@ export function createTracker(cb, sensitivity=.5) {
       let aim=raw;
       if(h.aim && old?.aim && now-old.time<100){
         const dx=raw.x-old.aim.x, dy=raw.y-old.aim.y;
-        const weight=Math.min(1,.36+Math.hypot(dx,dy)*14);
+        const weight=Math.min(1,.32+Math.hypot(dx,dy)*21);
         aim={x:old.aim.x+dx*weight,y:old.aim.y+dy*weight};
       }
       const close=closeAt+bias, open=openAt+bias;
-      const grip = h.folded >= 3;
-      const released = (h.folded ?? 0) <= 1 && h.pinch>=open;
+      const grip = h.extension == null ? h.folded >= 3 : h.extension <= 1.075 + bias;
+      const fingersOpen = h.spread == null ? (h.folded ?? 0) <= 1 : h.spread >= 1.21 + bias * .5;
+      const released = fingersOpen && h.pinch >= open;
+      if (old && now-old.time>180 && h.points) {
+        t.armed=false;
+        t.anchor=null;
+        t.pendingUntil=-Infinity;
+      }
       if(released){
         t.armed=true;
         t.pendingUntil=-Infinity;
@@ -77,7 +86,7 @@ export function createTracker(cb, sensitivity=.5) {
       if (anchor && (now-anchor.at>180 || Math.hypot(h.x-anchor.x,h.y-anchor.y)>.05)) {
         t.anchor=null;
       }
-      if (t.anchor && !released && (h.folded>=2 || h.pinch<=close)) {
+      if (t.anchor && !released && (grip || h.folded>=2 || h.pinch<=close || h.extension < 1.21)) {
         aim=anchor.aim;
       }
       t.aim=aim;
@@ -85,8 +94,10 @@ export function createTracker(cb, sensitivity=.5) {
       if (released) t.anchor=focus && h.aim ? {aim,x:h.x,y:h.y,at:now} : null;
       if(!delayed && t.armed && (grip || h.pinch<=close)){
         t.armed=false;
-        t.pendingUntil=now+155;
+        t.pendingUntil=now+115;
+        t.closure=aim;
       }
+      if (t.closure && Math.hypot(aim.x-t.closure.x,aim.y-t.closure.y)>.055) t.pendingUntil=-Infinity;
       if(!delayed && !released && now<=t.pendingUntil && cb.pinch?.(t.id,aim.x,aim.y)===true){
         t.pendingUntil=-Infinity;
         t.flashUntil=now+140;
@@ -136,7 +147,7 @@ async function workerDetector(signal) {
 export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}) {
   if (!navigator.mediaDevices?.getUserMedia) throw Error('Camera play needs localhost or HTTPS.');
   let detector, stream, raf, stopped=false, frameTime=-1, last=0;
-  let metaFrame, latestFrame;
+  let metaFrame, latestFrame, lastRatio;
   let calibration=null;
   function calibrate(){
     tracker.reset();
@@ -185,7 +196,8 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
       if(video.requestVideoFrameCallback){
         metaFrame=video.requestVideoFrameCallback((time,meta)=>{
           schedule();
-          if(!busy){latestFrame=meta;tick(time);}
+          latestFrame=meta;
+          if(!busy) tick(time);
         });
       }else raf=requestAnimationFrame(tick);
     }
@@ -197,13 +209,22 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
         if (video.readyState>=2 && video.currentTime!==frameTime && (latestFrame || now-last>=28)) {
           frameTime=video.currentTime;last=now;
           const start=performance.now(), source=latestFrame;
+          latestFrame=null;
           const result=await detector.detectForVideo(video,now);
           const completed=performance.now();
           if(stopped)return;
+          if (completed-start>180 || (source && completed-source.presentationTime>205)) {
+            tracker.reset();
+            busy=false;
+            if(!video.requestVideoFrameCallback) schedule();
+            return;
+          }
           const aspect=video.videoWidth/video.videoHeight;
           const rect=video.getBoundingClientRect();
           const target=rect.width && rect.height ? rect.width/rect.height : aspect;
           const detected=mapLandmarks(result,aspect,target);
+          if (lastRatio && Math.abs(target-lastRatio)>.05) tracker.reset();
+          lastRatio=target;
           if(calibration){
             const c=calibration;
             if(detected.length===1){
@@ -233,7 +254,8 @@ export async function startCamera(video, cb, {signal,deviceId,sensitivity=.5}={}
           if(cb.renderTiming)requestAnimationFrame(()=>{if(!stopped)cb.renderTiming(performance.now()-done);});
         }
         busy=false;
-        if(!video.requestVideoFrameCallback)schedule();
+        if (!video.requestVideoFrameCallback) schedule();
+        else if (latestFrame && video.currentTime!==frameTime) tick(performance.now());
       } catch {if(stopped)return;stop();cb.stopped?.();cb.status('Hand tracking stopped. Mouse and touch are ready.');}
     }
     schedule();
