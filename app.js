@@ -4,7 +4,8 @@ import {current, finish, setupRecords, displayRecord} from './records.js';
 import {sweep} from './swarm.js';
 import {setupFaces} from './faces.js';
 import {mosquitoToy} from './toys.js';
-import {createGame, GOAL} from './game.js';
+import {createGame} from './game.js';
+import {scoreTarget, nextTarget, SCORE_CONFIG} from './difficulty.js';
 import {createHandOverlay} from './hand-overlay.js';
 import {startCamera} from './camera.js';
 
@@ -13,8 +14,7 @@ const translatePage = bindTranslations(document.body);
 const coverImage = document.querySelector('.cover img');
 const englishAlt = coverImage.alt;
 const guideIntro = document.querySelector('.guide-heading p');
-const goal = GOAL.toLocaleString('en-US');
-$('target').textContent = '/ '+goal;
+const formatGoal = points => points.toLocaleString('en-US');
 
 function applyLanguage() {
   document.documentElement.lang = say('en', 'zh-CN');
@@ -25,8 +25,6 @@ function applyLanguage() {
   }
   for (const id of ['en','cn']) $(id).setAttribute('aria-pressed', String(cn === (id==='cn')));
   translatePage();
-  guideIntro.textContent=say('Score '+goal+' points in 60 seconds to pass. Bugs speed up as you play and start 2% faster each level.',
-    '60 秒内抓虫拿到 '+goal+' 分就能过关。虫子会越跑越快，每过一关，起始速度再提高 2%。');
   renderTools();
   displayRecord();
   sync();
@@ -70,7 +68,7 @@ function sync() {
 
 let screen = 'home', ended = false, resumeAfterDialog = false, noticeTimer;
 let camStop, camAbort, overlay, cameraHands, device = '';
-let lastScore = 0, level = 1, cameraStart = false;
+let lastScore = 0, level = 1, roundGoal = scoreTarget(1), cameraStart = false;
 const toolDefinitions = [
   ['net', 'Wide Net', 'Next catch', 'Your next catch scoops up every bug in a quarter of the arena.', 'M4 5h18v14H4z M4 12h18M10 5v14M16 5v14M22 19l6 8'],
   ['freeze', 'Freeze', '5s', 'Freeze all bugs for 5 seconds.', 'M16 2v28M4 9l24 14M4 23L28 9M12 5l4 4 4-4M12 27l4-4 4 4M5 14l5-2-1-5M23 25l-1-5 5-2M5 18l5 2-1 5M23 7l-1 5 5 2'],
@@ -103,8 +101,9 @@ function renderPower(state) {
 const dialog = $('dialog');
 
 function renderHud({score, time, combo, caught}) {
-  $('levelGoal').textContent = cn ? '第 '+level+' 关'+(score>=GOAL?' · 已达标':'') : 'LV '+level+(score>=GOAL?' · CLEARED':'');
-  $('levelGoal').parentElement.classList.toggle('clear', score >= GOAL);
+  const cleared = score >= roundGoal;
+  $('levelGoal').textContent = cn ? '第 '+level+' 关'+(cleared?' · 已达标':'') : 'LV '+level+(cleared?' · CLEARED':'');
+  $('levelGoal').parentElement.classList.toggle('clear', cleared);
   const seconds = Math.ceil(time);
   $('countdown').textContent = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
   $('countdown').parentElement.classList.toggle('warning', seconds <= 10);
@@ -113,7 +112,7 @@ function renderHud({score, time, combo, caught}) {
   $('streak').textContent = combo > 1 ? '×' + combo : '—';
   $('rushAlert').hidden = !(seconds <= 10 && seconds > 8);
   if (score > lastScore && !prefs.reduced) {
-    $('score').animate([{transform: 'scale(1.18)'}, {transform: 'scale(1)'}], {duration: 230});
+    $('score').animate([{transform: 'scale(1.05,1.18)'}, {transform: 'scale(1)'}], {duration: 230});
   }
   lastScore = score;
 }
@@ -193,6 +192,10 @@ function home() {
 function updatePlayer() {
   if(screen==='play') return;
   level=current().level;
+  roundGoal=scoreTarget(level,current().target);
+  const goal = formatGoal(roundGoal);
+  guideIntro.textContent=say('Score '+goal+' points in 60 seconds to pass. Bugs speed up as you play and start 2% faster each level.',
+    '60 秒内抓虫拿到 '+goal+' 分就能过关。虫子会越跑越快，每过一关，起始速度再提高 2%。');
   $('guideName').textContent=current().nickname || say('Sign in','存档登录');
   document.querySelector('.guide-heading .duration-badge').textContent = say('LEVEL '+level+'  /  60 SECONDS','第 '+level+' 关  /  60 秒');
 }
@@ -234,7 +237,8 @@ function start() {
 function beginLevel() {
   setup.close();
   showScreen('play');
-  game.start(level);
+  $('target').textContent = '/ '+formatGoal(roundGoal);
+  game.start(level,roundGoal);
 }
 setupFaces(modal,closeModal);
 const profile = setupRecords(modal, closeModal, updatePlayer, guide);
@@ -261,18 +265,20 @@ function summary(stats) {
   const prior = current().best;
   const best = Math.max(stats.score, prior);
 
-  const passed = stats.score >= GOAL;
-  finish(level,stats.score,passed);
+  const goal = formatGoal(roundGoal);
+  const passed = finish(level,stats.score,roundGoal);
+  const upcoming = nextTarget(level,roundGoal,stats.score);
+  const nextGoal = passed ? say('Next target: '+formatGoal(upcoming), '下一关目标：'+formatGoal(upcoming)+' 分') : '';
   modal(cn ? '第 '+level+' 关'+(passed?'通过！':' · 时间到！') : 'Level ' + level + (passed ? ' cleared!' : ' · Time’s up!'), '<p class="result-tally">' + say('Score / '+goal+' needed','本局得分 / 目标 '+goal+' 分') + '</p><strong class="results-score">' +
     stats.score.toLocaleString('en-US') + '</strong>' +
     '<div class="results-board"><dl><dt>Bugs Caught</dt><dd>' + stats.caught +
     '</dd><dt>Cockroaches</dt><dd>' + stats.roach + '</dd><dt>Mosquitoes</dt><dd>' +
     stats.mosquito + '</dd><dt>Best Combo</dt><dd>×' + stats.maxCombo +
     '</dd></dl></div><p class="results-high">' + (stats.score > prior ? say('New High Score! ','新纪录！') : say('High Score: ','最高分：')) +
-    best.toLocaleString('en-US') + '</p><div class="modal-actions">' +
+    best.toLocaleString('en-US') + (passed ? ' · '+nextGoal : '') + '</p><div class="modal-actions">' +
     '<button id="finish" class="small-button">Back to Home</button>' +
     '<button id="again" class="primary-button">' + (passed ? 'Next level · +2% speed' : 'Retry level') + '</button></div>', {freeze: false, results: true});
-  $('again').onclick = () => { if (passed) level++; start(); };
+  $('again').onclick = () => { if (passed) { level++; roundGoal=upcoming; } start(); };
   $('finish').onclick = home;
 }
 
@@ -304,6 +310,7 @@ $('pause').onclick = () => {
   $('restart').onclick = start;
 };
 $('help').onclick = () => {
+  const goal = formatGoal(roundGoal);
   modal(tr('How to Play'), '<p><strong>Camera:</strong> Open your hand to aim at a bug. Close your whole hand to catch it, then open it for the next catch.</p>' +
     '<p><strong>Mouse:</strong> Click on a bug to catch it, or tap it on a touchscreen. Both controls work during the same round.</p>' +
     '<p>Catch cockroaches for 100 points and faster mosquitoes for 150 points. Score ' + goal + ' in 60 seconds. Bugs speed up during the round. Each new level starts 2% faster.</p>' +
@@ -311,6 +318,11 @@ $('help').onclick = () => {
     tools.map(([, name, , desc]) => '<p><strong>' + name + '</strong> · ' + desc + '</p>').join('')  +
     '<div class="modal-actions"><button class="primary-button" id="resumeGuide">Resume Game</button></div>');
   if (cn) $('panel').querySelectorAll('p')[2].textContent='蟑螂 100 分，蚊子 150 分。60 秒内拿到 '+goal+' 分即可过关。虫子会越跑越快，每过一关，起始速度再提高 2%。';
+  if (level >= SCORE_CONFIG.through && roundGoal < SCORE_CONFIG.ceiling) {
+    $('panel').querySelectorAll('p')[2].append(say(
+      ' Beat the goal by more to raise the next target. Retrying keeps this target.',
+      '超过目标越多，下一关加分越多。重试时目标不变。'));
+  }
   $('resumeGuide').onclick = closeModal;
 };
 

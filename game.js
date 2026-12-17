@@ -1,3 +1,4 @@
+import {scoreTarget} from './difficulty.js';
 import {cn} from './language.js';
 import {bugArt} from './faces.js';
 import {createAssistance} from './assistance.js';
@@ -5,7 +6,6 @@ import {crossed, impact, paintImpact, celebrate} from './feedback.js';
 import {makeAudio} from './audio.js';
 
 export const ROUND_SECONDS = 60;
-export const GOAL = 2000;
 const compactArena = (width, height) => width < 760 || height < 350;
 export const population = (width, height) => compactArena(width, height) ? 6 : 7;
 export const BUGS = Object.freeze({
@@ -37,14 +37,21 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, onHint = ()
   const net = document.createElement('div');
   net.className = 'net-preview';
   layer.append(net);
-  let level, powers, powerKey, assistance, celebration;
+  let level, goal, powers, powerKey, assistance, celebration;
   let marks = [], lastVibration = -1;
+  // One paint can contain a net cast and several independent catches.
+  // Keep only the highest new milestone for this frame, never a voice backlog.
+  let pendingTier = -1;
   function announce(previous) {
-    const tier = crossed(previous, combo);
-    if (tier < 0) return;
+    pendingTier = Math.max(pendingTier, crossed(previous, combo));
+  }
+  function showCelebration() {
+    if (pendingTier < 0) return;
+    const tier = pendingTier;
+    pendingTier = -1;
     celebration?.el.remove();
     celebration = celebrate(layer, tier, settings());
-    celebration.until = age + .84;
+    celebration.until = age + celebration.duration;
     audio.announce(celebration.voice);
   }
   function powerHud() {
@@ -237,6 +244,7 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, onHint = ()
     return true;
   }
   function drawEffects(dt) {
+    showCelebration();
     ctx.clearRect(0, 0, width, height);
     marks = marks.filter(mark => paintImpact(ctx,mark,dt));
     if (celebration && age >= celebration.until) {
@@ -332,7 +340,7 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, onHint = ()
       renderBug(bug);
     }
     if (age - lastPop >= 1.7) combo = 0;
-    assistance.tick(age,stats,powers,bugs,width,height,GOAL,ROUND_SECONDS);
+    assistance.tick(age,stats,powers,bugs,width,height,goal,ROUND_SECONDS);
     drawEffects(elapsed); hud(); raf = requestAnimationFrame(step);
   }
   function move(id, nx, ny) {
@@ -389,14 +397,15 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, onHint = ()
     cancelAnimationFrame(raf); active = false; paused = false; hands.clear(); audio.silence();
     bugs.forEach(bug => bug.el.remove()); echoes.forEach(echo => echo.el.remove());
     assistance?.interrupt();
-    celebration?.el.remove(); celebration=null;
+    pendingTier = -1; celebration?.el.remove(); celebration=null;
     bugs = []; echoes = []; effects = []; marks=[]; layer.remove();
     ctx.clearRect(0,0,width,height);
   }
   return {
     usePower, unlockAudio: audio.unlock,
-    start(nextLevel = 1) {
+    start(nextLevel = 1, target = scoreTarget(nextLevel)) {
       level = nextLevel;
+      goal = target;
       powers = {net: null, freeze: null, swarm: null};
       powerKey = '';
       stop();
@@ -411,7 +420,7 @@ export function createGame(stage, {onHud, onEnd, onPower = () => {}, onHint = ()
       }
       prev = performance.now(); hud(); raf = requestAnimationFrame(step);
     },
-    pause() { if (!active || paused) return; paused = true; assistance.interrupt(); cancelAnimationFrame(raf); hands.clear(); audio.silence(); },
+    pause() { if (!active || paused) return; paused = true; pendingTier = -1; assistance.interrupt(); cancelAnimationFrame(raf); hands.clear(); audio.silence(); },
     resume() { if (!active || !paused) return; paused = false; prev = performance.now(); raf = requestAnimationFrame(step); },
     stop, move, pinch,
     syncAudio:audio.sync,

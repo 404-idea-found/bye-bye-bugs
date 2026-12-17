@@ -50,10 +50,10 @@ test('Sustained low catches favor Net, late and far behind suggests unused Freez
   assert.deepEqual(first.hints,['net']);assert.deepEqual(late.hints,['freeze']);
 });
 test('Only highest combo milestone in a batch, including after a reset',()=>{
-  assert.deepEqual([3,5,10,15,20,30].map(n=>calls[crossed(n-1,n)]),
+  assert.deepEqual([5,10,15,25,35,50].map(n=>calls[crossed(n-1,n)]),
     ['nice','amazing','fire','unstoppable','insane','legendary']);
-  assert.equal(crossed(2,6),1);assert.equal(crossed(5,6),-1);
-  assert.equal(crossed(31,1),-1);assert.equal(crossed(2,3),0);
+  assert.equal(crossed(4,10),1);assert.equal(crossed(5,6),-1);
+  assert.equal(crossed(31,1),-1);assert.equal(crossed(2,3),-1);
 });
 test('Impact marks respond to quality, species and reduced motion',()=>{
   const bug={kind:'roach',x:200,y:250,r:60};

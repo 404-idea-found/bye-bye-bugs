@@ -19,6 +19,9 @@ const voices = {
   bounce:[[0,.125,.39,297,115,'wobble'],[.009,.09,.11,0,0,'cloth']],
   chain:[[0,.073,.30,480,220],[.042,.09,.22,702,414],[.084,.10,.17,945,686]],
   combo:[[0,.16,.31,520,380],[.078,.22,.20,780,640]],
+  // Soft wooden pickups under the voice. Keep the capture transients clear.
+  cheer:[[0,.075,.12,460,645],[.052,.115,.105,782,768]],
+  gold:[[0,.09,.115,525,509],[.069,.11,.10,659,650],[.14,.14,.086,787,778],[.21,.18,.073,1047,1040]],
   arrival:[[0,.21,.22,392,420],[.096,.23,.20,523,550],[.169,.31,.16,784,798]],
   finish:[[0,.25,.24,523,508],[.13,.32,.19,659,645],[.24,.38,.16,784,771]]
 };
@@ -56,7 +59,7 @@ export function makeAudio(settings){
       ctx=new Audio();bus=ctx.createGain();limiter=ctx.createDynamicsCompressor();
       bus.connect(limiter);limiter.connect(ctx.destination);
       if(ctx.decodeAudioData) for(const name of calls) {
-        fetch(new URL('./sounds/'+name+'.wav?v=arcade2',import.meta.url))
+        fetch(new URL('./sounds/'+name+'.wav?v=take6',import.meta.url))
           .then(response=>response.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes))
           .then(buf=>buffers.set(name,buf)).catch(()=>{});
       }
@@ -77,9 +80,11 @@ export function makeAudio(settings){
     speaker=null;
   }
   function announce(name){
-    if(!buffers.has(name)) return;
+    if (!ctx || ctx.state!=='running' || !buffers.has(name)) return;
+    // Follow the visible caption immediately, even after a combo reset.
     speaker?.stop();
-    speaker=play(name,1,.5,true);
+    speaker = play(name,1,.5,true);
+    if (speaker) play(name==='legendary' ? 'gold' : 'cheer');
   }
   function play(name,pitch=1,position=.5,spoken=false){
     const s=settings();if(!ctx||s.mute||s.effects===false||!s.volume||!s.sfx||(!spoken && playing.size>=11)||ctx.state!=='running')return;
